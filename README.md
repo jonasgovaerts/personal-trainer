@@ -13,7 +13,7 @@ Food and Coach each work on their own; Core pulls a daily summary from both but 
 ## Architecture
 
 - **Backend:** Go 1.22+ `net/http`, GORM on one shared PostgreSQL database. Each service migrates only its own tables (`internal/core`, `internal/food`, `internal/coach`); shared plumbing is in `internal/platform` and `internal/auth`.
-- **Auth:** Core is the only OIDC relying party (Authentik). After login it sets an encrypted `pt_session` cookie on `COOKIE_DOMAIN` (`.jonasg.be`). Food and Coach verify that cookie with the same `SESSION_SECRET`. Unauthenticated page loads redirect to Core's `/auth/login?return_to=…` (allowlisted to the three hosts); API calls get a 401 with `login_url`.
+- **Auth:** Core is the only OIDC relying party (Authentik); Food and Coach trust the shared session cookie Core sets. See [Authentication](#authentication-authentik).
 - **Cross-app calls:** browsers call the other apps with `credentials: include`; CORS allows only the three app origins. Core's AI chat fetches `/api/summary/today` from Food and Coach server-side (in-cluster URLs).
 - **Frontend:** one Vite project (`frontend/`) with three apps in `frontend/apps/{core,food,coach}` and shared code in `frontend/shared` (design tokens, UI kit, API client, i18n EN/NL). Each service serves only its own build.
 - **AI:** Gemini (`gemini-2.5-flash`) for food photo/barcode analysis (Food) and the chat coach (Core).
@@ -21,6 +21,35 @@ Food and Coach each work on their own; Core pulls a daily summary from both but 
 ### Exercise dataset
 
 `internal/coach/dataset/exercises.json` is generated from [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT, see `internal/coach/dataset/LICENSE`) by `scripts/import_exercises.py`. Only the text fields are used; the dataset's images and videos are not licensed for reuse, so they are not referenced. Instructions are English only.
+
+## Authentication (Authentik)
+
+Only Core talks to Authentik. Food and Coach never do: they trust a shared, encrypted session cookie that Core sets after login. The code is in `internal/auth` (`handlers.go` for the OIDC flow, `auth.go` for the session and middleware).
+
+### Login flow
+
+1. A request without a session reaches any app. The shared `RequireAuth` middleware answers API calls (`/api/...` and non-GET requests) with a `401` JSON body containing `login_url`, and redirects page loads to `https://personal-trainer.jonasg.be/auth/login?return_to=<original URL>`.
+2. Core's `/auth/login` starts an Authorization Code flow with PKCE (S256), `state` and `nonce`. Each is kept in a short-lived (10 min), host-only, HttpOnly, Secure cookie. `return_to` is stored the same way, but only if it points at one of the three app hosts, so the login endpoint can't be used as an open redirect. Scopes: `openid profile email`.
+3. Authentik redirects to Core's `/auth/callback`. Core checks `state`, exchanges the code with the PKCE verifier, verifies the ID token (signature, issuer, audience) and `nonce`, takes `preferred_username` (falling back to `email`) and `name`, and creates the local user on first login.
+4. Core sets `pt_session`: encrypted and signed with gorilla/securecookie (keys derived from `SESSION_SECRET`), HttpOnly, Secure, SameSite=Lax, valid for 7 days, on `COOKIE_DOMAIN` (`.jonasg.be`). It holds user ID, username, name, email and expiry. Core then redirects to `return_to`, or `/`.
+5. Because the cookie is on `.jonasg.be`, Food and Coach receive it too. They decrypt it with the same `SESSION_SECRET` and scope every query to that user ID. They hold no Authentik credentials and do no OIDC discovery.
+
+**Logout:** "Sign Out" in every app goes to Core's `/auth/logout`, which clears the cookie and does RP-initiated logout at `<OIDC_ISSUER>/end-session/?post_logout_redirect_uri=<APP_BASE_URL>`.
+
+### Authentik configuration
+
+- One OAuth2/OIDC provider and application (issuer `https://authentik.jonasg.be/application/o/personal-trainer/`). Food and Coach need nothing in Authentik.
+- Redirect URI: `https://personal-trainer.jonasg.be/auth/callback` (= `OIDC_REDIRECT_URL`).
+- Allow the post-logout redirect to `https://personal-trainer.jonasg.be` if the provider restricts it.
+- Only Core gets `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` (from the `app-secrets` Secret). All three services must share the same `SESSION_SECRET`.
+
+### Things to know
+
+- Moving from the monolith changes the cookie format and domain, so everyone is logged out once at cutover.
+- There are no refresh tokens or back-channel logout. Disabling a user in Authentik doesn't end an existing session; it stays valid until it expires (up to 7 days) or the user signs out.
+- Rotating `SESSION_SECRET` logs everyone out of all three apps at once. It is also the emergency kill switch.
+- If Core is down, Food and Coach keep working for anyone who already has a session, but nobody new can log in.
+- `internal/auth/auth_test.go` covers the `return_to` allowlist, session round-trip and expiry, and the 401/redirect behaviour. The Authentik handshake itself is not covered by automated tests.
 
 ## Running locally
 
