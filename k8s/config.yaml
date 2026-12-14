@@ -15,6 +15,9 @@ data:
   COACH_URL: "https://coach.jonasg.be"
   # The pt_session cookie is shared across these subdomains.
   COOKIE_DOMAIN: ".jonasg.be"
+  # OpenAI-compatible LLM gateway for photo analysis and the AI coach.
+  LLM_BASE_URL: "https://llm.jonasg.be/v1"
+  LLM_MODEL: "qwen4"
   # Core calls food and coach in-cluster for the AI coach's daily summary.
   FOOD_INTERNAL_URL: "http://personal-trainer-food"
   COACH_INTERNAL_URL: "http://personal-trainer-coach"
