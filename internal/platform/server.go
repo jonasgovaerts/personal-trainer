@@ -123,6 +123,12 @@ func spaHandler(staticDir string) http.HandlerFunc {
 		}
 		p := filepath.Join(staticDir, filepath.Clean("/"+r.URL.Path))
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() {
+			// A missing hashed asset (an old chunk after a redeploy) must 404, not get
+			// index.html: the client then reloads once to pick up the new build.
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				http.NotFound(w, r)
+				return
+			}
 			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, index)
 			return

@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Line, LineChart, ResponsiveContainer, YAxis } from 'recharts'
 import { Dumbbell, Flame, HeartPulse, MessageCircle, Scale, Utensils, Watch } from 'lucide-react'
 import { api, appUrl, ApiError } from '@shared/api'
 import { useChartColors } from '@shared/chart'
@@ -10,6 +9,8 @@ import { useSession } from '@shared/session'
 import { Button, buttonClasses, Card, Group, IconTile, PageHeader, ProgressBar, Rings, Row, SectionTitle, Stat, tone, type Tone } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { LinkCard, useMedia } from '../components/bits'
+
+const Sparkline = lazy(() => import('../components/Sparkline'))
 import { calculateGoals } from '../lib/goals'
 import type { CoachSummary, FoodSummary, HealthActivity, HealthMetric } from '../lib/types'
 
@@ -319,12 +320,9 @@ function HeartTile({ metrics, connected }: { metrics: HealthMetric[]; connected:
         />
         {data.length > 1 && (
           <div className="h-12 w-28 shrink-0" aria-hidden>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-                <YAxis hide domain={['dataMin - 2', 'dataMax + 2']} />
-                <Line type="monotone" dataKey="v" stroke={c.red} strokeWidth={2} dot={false} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <Suspense fallback={null}>
+              <Sparkline data={data} color={c.red} />
+            </Suspense>
           </div>
         )}
       </div>
