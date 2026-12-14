@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Heart, LineChart, MessageCircle, PersonStanding, Settings as SettingsIcon } from 'lucide-react'
@@ -6,11 +6,13 @@ import { AppShell } from '@shared/AppShell'
 import { useSession } from '@shared/session'
 import { SetupWizard } from './components/SetupWizard'
 import { profileComplete } from './lib/goals'
-import Ask from './pages/Ask'
-import Body from './pages/Body'
-import Progress from './pages/Progress'
-import Settings from './pages/Settings'
 import Today from './pages/Today'
+
+// Only the start page is in the main chunk; the others load on first visit.
+const Ask = lazy(() => import('./pages/Ask'))
+const Body = lazy(() => import('./pages/Body'))
+const Progress = lazy(() => import('./pages/Progress'))
+const Settings = lazy(() => import('./pages/Settings'))
 
 export default function App() {
   const { t } = useTranslation()

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Apple, Check, Dumbbell, HeartPulse } from 'lucide-react'
@@ -54,7 +54,10 @@ export function AppShell({ app, nav, children }: { app: Service; nav: NavItem[];
       <div className="min-h-dvh">
         <Sidebar app={app} nav={nav} avatar={avatar} />
         <main className="min-w-0 px-4 pb-32 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6 md:pb-16 md:pl-[288px] md:pr-8 lg:pr-12">
-          <div className="mx-auto max-w-5xl">{children}</div>
+          <div className="mx-auto max-w-5xl">
+            {/* pages are lazy-loaded chunks */}
+            <Suspense fallback={<PageLoading />}>{children}</Suspense>
+          </div>
         </main>
         <TabBar nav={nav} />
         <AccountSheet app={app} open={accountOpen} onClose={() => setAccountOpen(false)} />
@@ -227,6 +230,14 @@ function AccountSheet({ app, open, onClose }: { app: Service; open: boolean; onC
 }
 
 /* -------------------------------------------------------------- boot states */
+
+function PageLoading() {
+  return (
+    <div className="flex justify-center py-24">
+      <Spinner label="" />
+    </div>
+  )
+}
 
 export function BootScreen({ failed }: { failed?: boolean }) {
   return (

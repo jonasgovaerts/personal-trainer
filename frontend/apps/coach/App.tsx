@@ -1,13 +1,16 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Backpack, BookOpen, ClipboardList, History as HistoryIcon, ListOrdered } from 'lucide-react'
 import { AppShell } from '@shared/AppShell'
-import Builder from './pages/Builder'
-import Gear from './pages/Gear'
-import History from './pages/History'
-import Library from './pages/Library'
 import Plans from './pages/Plans'
-import Session from './pages/Session'
+
+// Only the start page is in the main chunk; the others load on first visit.
+const Builder = lazy(() => import('./pages/Builder'))
+const Gear = lazy(() => import('./pages/Gear'))
+const History = lazy(() => import('./pages/History'))
+const Library = lazy(() => import('./pages/Library'))
+const Session = lazy(() => import('./pages/Session'))
 
 export default function App() {
   const { t } = useTranslation()

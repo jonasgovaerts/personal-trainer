@@ -1,10 +1,13 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BookMarked, CalendarDays, UtensilsCrossed } from 'lucide-react'
 import { AppShell } from '@shared/AppShell'
-import Meals from './pages/Meals'
-import Month from './pages/Month'
 import Today from './pages/Today'
+
+// Only the start page is in the main chunk; the others load on first visit.
+const Meals = lazy(() => import('./pages/Meals'))
+const Month = lazy(() => import('./pages/Month'))
 
 export default function App() {
   const { t } = useTranslation()

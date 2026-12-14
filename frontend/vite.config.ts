@@ -34,7 +34,22 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL(`./dist/${app}`, import.meta.url)),
     emptyOutDir: true,
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        // Libraries every page needs get their own long-lived chunks, so a new
+        // app build does not make browsers download them again. Page-specific
+        // libraries (recharts, jspdf, the barcode scanner) stay with the lazy
+        // chunks that use them.
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return undefined
+          if (/\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router)\//.test(id)) return 'vendor-react'
+          if (/\/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(id)) return 'vendor-motion'
+          if (/\/node_modules\/(i18next|react-i18next)\//.test(id)) return 'vendor-i18n'
+          return undefined
+        },
+      },
+    },
   },
   server: {
     port: APPS[app].port,
