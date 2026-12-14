@@ -2,6 +2,7 @@ package platform
 
 import (
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -111,6 +112,11 @@ func (s *Server) Run() {
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("FATAL: server stopped: %v", err)
 	}
+}
+
+func init() {
+	// Go does not know .webmanifest; browsers expect this type for the web app manifest.
+	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
 func spaHandler(staticDir string) http.HandlerFunc {

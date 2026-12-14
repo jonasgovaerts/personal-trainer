@@ -16,6 +16,7 @@ func TestSPAHandler(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>index</html>"), 0o644)
 	os.WriteFile(filepath.Join(dir, "assets", "app-abc.js"), []byte("console.log(1)"), 0o644)
+	os.WriteFile(filepath.Join(dir, "manifest.webmanifest"), []byte(`{"name":"x"}`), 0o644)
 	h := spaHandler(dir)
 
 	cases := []struct {
@@ -27,6 +28,12 @@ func TestSPAHandler(t *testing.T) {
 		{"/month", "index", "no-cache", http.StatusOK},      // client route: SPA fallback
 		{"/api/nope", "", "", http.StatusNotFound},
 	}
+	rec := httptest.NewRecorder()
+	h(rec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	if ct := rec.Header().Get("Content-Type"); ct != "application/manifest+json" {
+		t.Errorf("manifest Content-Type %q", ct)
+	}
+
 	for _, c := range cases {
 		rec := httptest.NewRecorder()
 		h(rec, httptest.NewRequest(http.MethodGet, c.path, nil))
