@@ -1,42 +1,37 @@
-# Build Frontend
-# Using BUILDPLATFORM ensures this runs on the native host (AMD64)
+# One Dockerfile, three images. Build with:
+#   docker build --build-arg SERVICE=core  -t personal-trainer-core  .
+#   docker build --build-arg SERVICE=food  -t personal-trainer-food  .
+#   docker build --build-arg SERVICE=coach -t personal-trainer-coach .
+ARG SERVICE=core
+
+# Frontend: builds only the app for this service (runs natively on the build host).
 FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend-builder
+ARG SERVICE
 WORKDIR /frontend
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 COPY frontend/ .
-RUN npm run build
+RUN npx tsc -p . && APP=$SERVICE npx vite build
 
-# Build Backend
+# Backend: cross-compiles cmd/$SERVICE for the target architecture.
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
-WORKDIR /app
-
-# Export the target architecture (e.g. arm64 or amd64)
+ARG SERVICE
 ARG TARGETARCH
-
-# Install git to extract commit message
+WORKDIR /app
 RUN apk add --no-cache git
-
 COPY go.mod go.sum ./
 RUN go mod download
-
 COPY . .
-# Extract commit message
-RUN git log -1 --pretty=%B > commit.txt
+RUN git log -1 --pretty=%B > commit.txt || echo "unknown" > commit.txt
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -o server ./cmd/$SERVICE
 
-# Cross-compile the Go binary using the TARGETARCH
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -o server ./cmd/server
-
-# Final stage
-# This will be the target platform image
-FROM alpine:latest
-WORKDIR /root/
-# Copy binary
+FROM alpine:3.21
+ARG SERVICE
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -H -u 10001 app
+WORKDIR /app
 COPY --from=backend-builder /app/server .
-# Copy commit message
 COPY --from=backend-builder /app/commit.txt .
-# Copy built frontend from frontend-builder
-COPY --from=frontend-builder /frontend/dist ./static
-
+COPY --from=frontend-builder /frontend/dist/$SERVICE ./static
+USER app
 EXPOSE 8080
 CMD ["./server"]

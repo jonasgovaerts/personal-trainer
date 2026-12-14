@@ -1,0 +1,7 @@
+.serena
+.claude
+**/node_modules
+frontend/dist
+k8s
+scripts
+*.md

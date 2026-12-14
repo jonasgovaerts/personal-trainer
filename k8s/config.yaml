@@ -1,0 +1,20 @@
+# Settings shared by core, food and coach. Non-secret only; secrets live in app-secrets.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: personal-trainer-config
+  namespace: personal-trainer
+data:
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_USER: "postgres"
+  DB_NAME: "personal_trainer"
+  # Public URLs (used for the app switcher, CORS and login redirects).
+  CORE_URL: "https://personal-trainer.jonasg.be"
+  FOOD_URL: "https://food.jonasg.be"
+  COACH_URL: "https://coach.jonasg.be"
+  # The pt_session cookie is shared across these subdomains.
+  COOKIE_DOMAIN: ".jonasg.be"
+  # Core calls food and coach in-cluster for the AI coach's daily summary.
+  FOOD_INTERNAL_URL: "http://personal-trainer-food"
+  COACH_INTERNAL_URL: "http://personal-trainer-coach"

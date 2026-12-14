@@ -22,9 +22,9 @@
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@shared/*": ["./shared/*"]
     }
   },
-  "include": ["src"],
+  "include": ["apps", "shared", "vite-env.d.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

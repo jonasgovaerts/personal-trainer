@@ -1,21 +1,28 @@
 {
-  "name": "fitness-platform",
+  "name": "personal-trainer-web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "dev:core": "APP=core vite",
+    "dev:food": "APP=food vite",
+    "dev:coach": "APP=coach vite",
+    "typecheck": "tsc",
+    "build": "tsc && APP=core vite build && APP=food vite build && APP=coach vite build",
+    "build:core": "APP=core vite build",
+    "build:food": "APP=food vite build",
+    "build:coach": "APP=coach vite build",
+    "lint": "eslint apps shared --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@fontsource/barlow": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
     "clsx": "^2.1.0",
     "date-fns": "^3.6.0",
     "framer-motion": "^11.0.8",
     "html5-qrcode": "^2.3.8",
     "i18next": "^26.3.1",
-    "i18next-browser-languagedetector": "^8.2.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.358.0",
     "react": "^18.2.0",

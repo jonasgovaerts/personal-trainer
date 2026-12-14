@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: personal-trainer-core
+  namespace: personal-trainer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: personal-trainer-core
+  template:
+    metadata:
+      labels:
+        app: personal-trainer-core
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: core
+          image: ghcr.io/jonasgovaerts/personal-trainer-core:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: personal-trainer-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: DB_PASSWORD
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SESSION_SECRET
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GEMINI_API_KEY
+            # Core is the only OIDC relying party (Authentik).
+            - name: OIDC_ISSUER
+              value: "https://authentik.jonasg.be/application/o/personal-trainer/"
+            - name: OIDC_REDIRECT_URL
+              value: "https://personal-trainer.jonasg.be/auth/callback"
+            - name: APP_BASE_URL
+              value: "https://personal-trainer.jonasg.be"
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: OIDC_CLIENT_ID
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: OIDC_CLIENT_SECRET
+            # S3 / MinIO for progress photos (feature disabled if unset).
+            - name: S3_ENDPOINT
+              value: "minio-service.minio.svc.cluster.local:9000"
+            - name: S3_BUCKET
+              value: "personal-trainer"
+            - name: S3_USE_SSL
+              value: "false"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: S3_SECRET_KEY
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: personal-trainer-core
+  namespace: personal-trainer
+spec:
+  selector:
+    app: personal-trainer-core
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080

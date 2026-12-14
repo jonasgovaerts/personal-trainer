@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: personal-trainer-coach
+  namespace: personal-trainer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: personal-trainer-coach
+  template:
+    metadata:
+      labels:
+        app: personal-trainer-coach
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: coach
+          image: ghcr.io/jonasgovaerts/personal-trainer-coach:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: personal-trainer-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: DB_PASSWORD
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SESSION_SECRET
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: personal-trainer-coach
+  namespace: personal-trainer
+spec:
+  selector:
+    app: personal-trainer-coach
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080

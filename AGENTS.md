@@ -13,7 +13,12 @@ This document serves as the master blueprint for an AI coding assistant to build
 * **Backend:** Go (Golang) using standard library `net/http` router (Go 1.22+).
 * **Frontend:** React + TypeScript (Vite), Tailwind CSS, Framer Motion, Recharts, Lucide Icons, and React Router.
 * **Database:** PostgreSQL managed via GORM.
-* **Architecture:** Client-Server SPA model. The frontend communicates with the Go backend via RESTful JSON APIs.
+* **Architecture:** Three services sharing one Postgres database and one login (see README):
+    * **core** (`cmd/core`, `internal/core`): OIDC login, profile/goals, measurements, photos, Apple Health, AI chat. personal-trainer.jonasg.be
+    * **food** (`cmd/food`, `internal/food`): nutrition, meals, water, AI food analysis. food.jonasg.be
+    * **coach** (`cmd/coach`, `internal/coach`): exercises, plans, workouts, history, gear. coach.jonasg.be
+    * Shared code lives in `internal/platform` (server, DB, CORS, `/api/meta`) and `internal/auth` (session cookie on `COOKIE_DOMAIN`). Each service migrates only its own models. Food and coach must keep working when the other is down.
+    * Frontend: `frontend/apps/{core,food,coach}` + `frontend/shared`; build one app with `APP=<service> vite build`. New UI strings need EN + NL entries in that app's `i18n.ts` (or `shared/i18n.ts` when shared).
 * **AI Integration:** Google Generative AI SDK (`gemini-2.5-flash` model).
 
 ---
@@ -126,6 +131,8 @@ type NutritionLog struct {
 
 ## 5. Backend API Design (Go)
 
+> **Current state:** the user is always taken from the session cookie, never from the URL or query (`/api/user/me`, no `user_id` parameters). Every query must be scoped to `auth.UserID(r)`. Error responses to clients stay generic; details go to the server log. The list below is the original spec, not the exact routes.
+
 Implement the following RESTful endpoints:
 
 * **Users & Profile:**
@@ -155,8 +162,8 @@ Implement the following RESTful endpoints:
 
 ## 6. Frontend UI/UX Guidelines
 
-* **Ultra-Premium Design:** The application must utilize a modern, dark-themed UI (slate-950 background) with glassmorphism/neumorphism elements, matching premium tools like WHOOP or Apple Fitness.
-* **Component Library:** Built with custom Tailwind classes and Lucide icons.
+* **Rink scoreboard design:** ice-white surface, deep navy ink, one signal-red accent (`goal`) used sparingly; blue-line blue for secondary emphasis. Barlow Condensed (`font-display`, uppercase for headings/buttons) with tabular numbers (`.num`), Barlow for body text. Hard edges (radius ≤ 2px), rule lines instead of cards and shadows, no gradients or glassmorphism. Light first, with a dark "night game" mode via the `.dark` class. Colors come only from the CSS-variable tokens in `frontend/shared/styles.css`.
+* **Component Library:** `frontend/shared/ui` (Button, Panel, Stat, Meter, Sheet, Segmented, …) and `AppShell` (scoreboard top bar, rail, mobile tab bar). Lucide icons.
 * **Feedback Systems:** Custom `UIContext` handling non-blocking Toasts (`success`, `error`, `info`) and beautiful Confirmation Modals, replacing all native browser alerts.
 * **Responsiveness:** Sidebar navigation on desktop; flex/grid layouts must gracefully stack for mobile-first usage.
 
@@ -164,9 +171,9 @@ Implement the following RESTful endpoints:
 
 ## 7. Deployment & Infrastructure
 
-1. **Docker:** `Dockerfile` using multi-stage builds (golang builder -> alpine runtime) to compile the Go server and serve the Vite React static build (`/static`).
-2. **CI/CD:** GitHub Actions workflow to automatically build the Docker image for both `amd64` and `arm64` architectures, pushing to the GitHub Container Registry.
-3. **Kubernetes:** Manifests (`k8s/`) including Deployments, Services, and PersistentVolumeClaims for both the application and the PostgreSQL database. Includes a `Secret` for injecting the `GEMINI_API_KEY` environment variable.
+1. **Docker:** one multi-stage `Dockerfile` with `ARG SERVICE=core|food|coach`; it builds `cmd/$SERVICE` and that service's frontend into `./static`, and runs as a non-root user.
+2. **CI/CD:** GitHub Actions builds all three images for `amd64` and `arm64` and, on pushes to `latest`, publishes `ghcr.io/<owner>/<repo>-core|-food|-coach`.
+3. **Kubernetes:** `k8s/config.yaml` (shared ConfigMap), `core.yaml`, `food.yaml`, `coach.yaml` (Deployment + Service each), Postgres with PVC, and one Ingress for all hosts. `secret.yaml` is a placeholder template; real secrets are created out of band.
 
 ---
 

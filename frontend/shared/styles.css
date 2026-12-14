@@ -1,0 +1,109 @@
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Day game: arena ice under house lights. */
+  :root {
+    --ice: 244 246 248;
+    --board: 255 255 255;
+    --ink: 11 27 43;
+    --muted: 74 90 106;
+    --line: 213 220 227;
+    --goal: 215 38 61;
+    --blueline: 29 78 137;
+    --good: 21 122 84;
+    --warn: 178 106 0;
+    --sb: 11 27 43;
+    --sb-ink: 234 240 245;
+    --sb-dim: 125 145 165;
+    color-scheme: light;
+  }
+  /* Night game: lights down, the board glows. */
+  .dark {
+    --ice: 10 18 27;
+    --board: 17 28 39;
+    --ink: 234 240 245;
+    --muted: 140 158 176;
+    --line: 34 49 63;
+    --goal: 255 71 87;
+    --blueline: 76 141 219;
+    --good: 52 199 140;
+    --warn: 255 184 0;
+    --sb: 5 11 18;
+    --sb-ink: 234 240 245;
+    --sb-dim: 110 130 150;
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-ice text-ink font-sans antialiased;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    min-height: 100dvh;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+  ::selection {
+    background: rgb(var(--goal) / 0.2);
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--blueline));
+    outline-offset: 2px;
+  }
+  input, select, textarea {
+    font-feature-settings: 'tnum' 1;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+}
+
+@layer components {
+  /* Numbers on the board: condensed, tabular, tight. */
+  .num {
+    @apply font-display tabular-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    letter-spacing: 0;
+  }
+  /* The small caps-style label used inside scoreboard units only. */
+  .board-label {
+    @apply font-display text-[11px] font-semibold uppercase tracking-board;
+  }
+  /* A program-style heading rule: text, then a hairline to the edge. */
+  .rule-heading {
+    @apply flex items-center gap-3 font-display text-sm font-semibold uppercase tracking-board text-muted;
+  }
+  .rule-heading::after {
+    content: '';
+    @apply h-px flex-1 bg-line;
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line)) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

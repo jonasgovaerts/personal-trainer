@@ -20,7 +20,10 @@ spec:
             - name: POSTGRES_USER
               value: "postgres"
             - name: POSTGRES_PASSWORD
-              value: "postgres" # In production, use secrets
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: DB_PASSWORD
             - name: POSTGRES_DB
               value: "personal_trainer"
             - name: PGDATA
