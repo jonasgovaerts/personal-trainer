@@ -34,11 +34,11 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: SESSION_SECRET
-            - name: GEMINI_API_KEY
+            - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: app-secrets
-                  key: GEMINI_API_KEY
+                  key: LLM_API_KEY
           ports:
             - containerPort: 8080
           readinessProbe:

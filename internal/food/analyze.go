@@ -5,11 +5,9 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 
-	"github.com/google/generative-ai-go/genai"
-	"google.golang.org/api/option"
+	"github.com/user/personal-trainer/internal/llm"
 )
 
 const maxAnalyzeUpload = 10 << 20 // 10 MB
@@ -27,7 +25,7 @@ const barcodeInstruction = `Analyze this image of a barcode or nutrition label. 
 
 const plateInstruction = `Analyze this image of a plate of food or a drink. Provide a single JSON object with the following fields: "name" (a short descriptive name for the entire meal), "calories" (integer estimate of the TOTAL calories for the entire plate), "protein" (float estimate of total protein in grams), "carbs" (float estimate of total carbs in grams), and "fat" (float estimate of total fat in grams), and "type" (either "food" or "drink"). Example: {"name": "Steak and Rice", "calories": 650, "protein": 45.0, "carbs": 50.0, "fat": 20.0, "type": "food"}. Return ONLY valid JSON, no markdown formatting.`
 
-// AnalyzeNutrition sends a photo to Gemini and returns estimated macros.
+// AnalyzeNutrition sends a photo to the LLM gateway (see internal/llm) and returns estimated macros.
 // mode=barcode estimates per 100 g; any other mode estimates the whole plate.
 //
 // Security note: this processes a user-uploaded file. It is size-limited, must
@@ -51,9 +49,8 @@ func AnalyzeNutrition(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "File must be an image")
 		return
 	}
-	format := "jpeg"
-	if strings.HasPrefix(mimeType, "image/") && len(mimeType) > 6 {
-		format = mimeType[6:]
+	if !strings.HasPrefix(mimeType, "image/") || len(mimeType) <= 6 {
+		mimeType = "image/jpeg"
 	}
 	imgData, err := io.ReadAll(io.LimitReader(file, maxAnalyzeUpload))
 	if err != nil {
@@ -61,21 +58,10 @@ func AnalyzeNutrition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	apiKey := os.Getenv("GEMINI_API_KEY")
-	if apiKey == "" {
+	if !llm.Configured() {
 		respondError(w, http.StatusServiceUnavailable, "Photo analysis is not configured")
 		return
 	}
-	ctx := r.Context()
-	client, err := genai.NewClient(ctx, option.WithAPIKey(apiKey))
-	if err != nil {
-		log.Printf("ERROR: genai client: %v", err)
-		respondError(w, http.StatusBadGateway, "Photo analysis is unavailable right now")
-		return
-	}
-	defer client.Close()
-	model := client.GenerativeModel("gemini-2.5-flash")
-	model.ResponseMIMEType = "application/json"
 
 	instruction := plateInstruction
 	if r.URL.Query().Get("mode") == "barcode" {
@@ -85,25 +71,17 @@ func AnalyzeNutrition(w http.ResponseWriter, r *http.Request) {
 		instruction += " Context from user: " + p
 	}
 
-	resp, err := model.GenerateContent(ctx, genai.Text(instruction), genai.ImageData(format, imgData))
+	text, err := llm.Complete(r.Context(), llm.Request{
+		Parts: []llm.Part{llm.Text(instruction), llm.Image(mimeType, imgData)},
+		JSON:  true,
+	})
 	if err != nil {
 		log.Printf("ERROR: AI analysis failed: %v", err)
 		respondError(w, http.StatusBadGateway, "Could not analyze the photo, try again")
 		return
 	}
-	if len(resp.Candidates) == 0 || resp.Candidates[0].Content == nil || len(resp.Candidates[0].Content.Parts) == 0 {
-		respondError(w, http.StatusBadGateway, "Could not analyze the photo, try again")
-		return
-	}
-	text, ok := resp.Candidates[0].Content.Parts[0].(genai.Text)
-	if !ok {
-		respondError(w, http.StatusBadGateway, "Could not analyze the photo, try again")
-		return
-	}
 
-	raw := strings.TrimSpace(string(text))
-	raw = strings.TrimPrefix(raw, "```json")
-	raw = strings.TrimSuffix(raw, "```")
+	raw := llm.StripCodeFence(text)
 	var result analyzeResponse
 	if err := json.Unmarshal([]byte(raw), &result); err != nil {
 		log.Printf("ERROR: unparseable AI response: %v", err)

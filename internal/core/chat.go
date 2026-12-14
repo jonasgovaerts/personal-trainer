@@ -9,15 +9,13 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/google/generative-ai-go/genai"
+	"github.com/user/personal-trainer/internal/llm"
 	"github.com/user/personal-trainer/internal/platform"
-	"google.golang.org/api/option"
 )
 
 // urls is set by Routes; internal URLs let core reach food and coach inside the
@@ -187,23 +185,13 @@ func ChatWithAI(w http.ResponseWriter, r *http.Request) {
 		message = req.Message
 	}
 
-	apiKey := os.Getenv("GEMINI_API_KEY")
-	if apiKey == "" {
+	if !llm.Configured() {
 		respondError(w, http.StatusServiceUnavailable, "The AI coach is not configured")
 		return
 	}
-	ctx := r.Context()
-	client, err := genai.NewClient(ctx, option.WithAPIKey(apiKey))
-	if err != nil {
-		log.Printf("ERROR: genai client: %v", err)
-		respondError(w, http.StatusBadGateway, "The AI coach is unavailable right now")
-		return
-	}
-	defer client.Close()
-	model := client.GenerativeModel("gemini-2.5-flash")
 
 	system := "You are a strict professional fitness coach and nutrition expert. " + progressContext(r, user) + " " + chatMandate
-	var prompt []genai.Part
+	var prompt []llm.Part
 	if fileBytes != nil {
 		system += fmt.Sprintf("The user has uploaded a fitness activity file named '%s'. Analyze this file (it might be GPX, TCX, XML, or binary .FIT data). Extract the activity type, duration, and specifically the ESTIMATED CALORIES BURNED. ", fileName)
 		isFit := strings.HasSuffix(strings.ToLower(fileName), ".fit")
@@ -215,34 +203,25 @@ func ChatWithAI(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		system += "Return your response in two parts: 1. A friendly encouraging message about the workout. 2. A block at the end in the format: [WORKOUT_DATA:{\"calories\": 450, \"name\": \"Morning Run\"}]. "
-		prompt = append(prompt, genai.Text(system))
+		prompt = append(prompt, llm.Text(system))
 		if isFit {
-			prompt = append(prompt, genai.Text("Binary .FIT file content (base64-encoded): "+base64.StdEncoding.EncodeToString(fileBytes)))
+			prompt = append(prompt, llm.Text("Binary .FIT file content (base64-encoded): "+base64.StdEncoding.EncodeToString(fileBytes)))
 		} else {
-			prompt = append(prompt, genai.Text("File content: "+string(fileBytes)))
+			prompt = append(prompt, llm.Text("File content: "+string(fileBytes)))
 		}
 	} else {
-		prompt = append(prompt, genai.Text(system+"Answer the following question briefly and encouragingly: "))
+		prompt = append(prompt, llm.Text(system+"Answer the following question briefly and encouragingly: "))
 	}
-	prompt = append(prompt, genai.Text(message))
+	prompt = append(prompt, llm.Text(message))
 
-	resp, err := model.GenerateContent(ctx, prompt...)
+	text, err := llm.Complete(r.Context(), llm.Request{Parts: prompt})
 	if err != nil {
 		log.Printf("ERROR: AI chat failed: %v", err)
 		respondError(w, http.StatusBadGateway, "The AI coach is unavailable right now")
 		return
 	}
-	if len(resp.Candidates) == 0 || resp.Candidates[0].Content == nil || len(resp.Candidates[0].Content.Parts) == 0 {
-		respondError(w, http.StatusBadGateway, "The AI coach returned no answer")
-		return
-	}
-	text, ok := resp.Candidates[0].Content.Parts[0].(genai.Text)
-	if !ok {
-		respondError(w, http.StatusBadGateway, "The AI coach returned no answer")
-		return
-	}
 
-	reply := string(text)
+	reply := text
 	out := chatResponse{Reply: reply}
 	const tag = "[WORKOUT_DATA:"
 	if idx := strings.Index(reply, tag); idx != -1 {

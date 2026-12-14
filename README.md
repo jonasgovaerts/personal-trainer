@@ -16,7 +16,7 @@ Food and Coach each work on their own; Core pulls a daily summary from both but 
 - **Auth:** Core is the only OIDC relying party (Authentik); Food and Coach trust the shared session cookie Core sets. See [Authentication](#authentication-authentik).
 - **Cross-app calls:** browsers call the other apps with `credentials: include`; CORS allows only the three app origins. Core's AI chat fetches `/api/summary/today` from Food and Coach server-side (in-cluster URLs).
 - **Frontend:** one Vite project (`frontend/`) with three apps in `frontend/apps/{core,food,coach}` and shared code in `frontend/shared` (design tokens, UI kit, API client, i18n EN/NL). Each service serves only its own build.
-- **AI:** Gemini (`gemini-2.5-flash`) for food photo/barcode analysis (Food) and the chat coach (Core).
+- **AI:** any OpenAI-compatible chat completions API (e.g. a LiteLLM gateway in front of local Ollama models; `internal/llm`) for food photo/barcode analysis (Food) and the chat coach (Core). The model must accept images.
 
 ### Exercise dataset
 
@@ -53,7 +53,7 @@ Only Core talks to Authentik. Food and Coach never do: they trust a shared, encr
 
 ## Running locally
 
-Prerequisites: Go 1.22+, Node 20+, PostgreSQL, a Gemini API key and an OIDC client (Authentik or any OIDC provider) whose redirect URL is `http://localhost:5173/auth/callback`.
+Prerequisites: Go 1.22+, Node 20+, PostgreSQL, an OpenAI-compatible LLM endpoint with a vision model (e.g. Ollama's `/v1`) and an OIDC client (Authentik or any OIDC provider) whose redirect URL is `http://localhost:5173/auth/callback`.
 
 ```bash
 docker run --name pt-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=personal_trainer -p 5432:5432 -d postgres:15
@@ -65,7 +65,7 @@ Common environment for all three services (keep secrets in your shell's secret s
 export DB_HOST=localhost DB_USER=postgres DB_PASSWORD=... DB_NAME=personal_trainer
 export SESSION_SECRET=...                       # >= 32 random bytes, same for all three
 export CORE_URL=http://localhost:5173 FOOD_URL=http://localhost:5174 COACH_URL=http://localhost:5175
-export GEMINI_API_KEY=...                       # core and food
+export LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=qwen4   # core and food; LLM_API_KEY=... for a gateway
 ```
 
 Start each backend on its own port (the Vite dev servers proxy `/api` and `/auth` to them):
@@ -100,7 +100,10 @@ npm run dev:coach   # http://localhost:5175
 | `CORE_URL`, `FOOD_URL`, `COACH_URL` | all | Public base URLs (app switcher, CORS, login redirects) |
 | `COOKIE_DOMAIN` | all | Parent domain for the session cookie, e.g. `.jonasg.be`. Empty = host-only (local dev) |
 | `STATIC_DIR` | all | Frontend build to serve (default `./static`) |
-| `GEMINI_API_KEY` | core, food | Gemini API key |
+| `LLM_BASE_URL` | core, food | OpenAI-compatible API base incl. `/v1`, e.g. `http://litellm:4000/v1`. AI features are off when unset |
+| `LLM_API_KEY` | core, food | Bearer token for the gateway (optional) |
+| `LLM_MODEL` | core, food | Model name (default `qwen4`); must support images for photo analysis |
+| `LLM_TIMEOUT` | core, food | Request timeout (default `180s`) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL`, `APP_BASE_URL` | core | OIDC login |
 | `FOOD_INTERNAL_URL`, `COACH_INTERNAL_URL` | core | In-cluster URLs for the chat's daily summary (default: the public URLs) |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_USE_SSL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | core | Progress-photo storage (feature off when unset) |
