@@ -126,3 +126,20 @@ func TestRequireAuth(t *testing.T) {
 		t.Errorf("with session: %d %q", rec.Code, rec.Body)
 	}
 }
+
+func TestIsPublicStatic(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/assets/index-abc.js":  true,
+		"/manifest.webmanifest": true,
+		"/apple-touch-icon.png": true,
+		"/icon-512.png":         true,
+		"/favicon.svg":          true,
+		"/":                     false,
+		"/month":                false,
+		"/api/nutrition":        false,
+	} {
+		if got := isPublicStatic(p); got != want {
+			t.Errorf("isPublicStatic(%q) = %v, want %v", p, got, want)
+		}
+	}
+}

@@ -165,7 +165,7 @@ func RequireAuth(publicPrefixes ...string) func(http.Handler) http.Handler {
 					return
 				}
 				// Static assets don't need a login round-trip.
-				if strings.HasPrefix(r.URL.Path, "/assets/") || strings.HasSuffix(r.URL.Path, ".webmanifest") || strings.HasSuffix(r.URL.Path, ".svg") {
+				if isPublicStatic(r.URL.Path) {
 					next.ServeHTTP(w, r)
 					return
 				}
@@ -177,6 +177,21 @@ func RequireAuth(publicPrefixes ...string) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// isPublicStatic reports whether a path is a static file that needs no login:
+// built assets, the web app manifest and icons (browsers and iOS fetch the
+// manifest and home-screen icons without, or before, a session).
+func isPublicStatic(p string) bool {
+	if strings.HasPrefix(p, "/assets/") {
+		return true
+	}
+	for _, ext := range []string{".webmanifest", ".svg", ".png", ".ico"} {
+		if strings.HasSuffix(p, ext) {
+			return true
+		}
+	}
+	return false
 }
 
 // randomString returns a URL-safe random token of n bytes of entropy.
