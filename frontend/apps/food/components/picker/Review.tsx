@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
-import { Button, Field, Input, Segmented } from '@shared/ui'
+import { ChevronLeft } from 'lucide-react'
+import { Button, FieldRow, Group, Row, Segmented, Stat, type ButtonVariant } from '@shared/ui'
 import { fmtNum } from '@shared/format'
 import { num, r1, scale, unitOf } from '../../lib/calc'
 import { MacroLine } from '../MacroLine'
@@ -34,7 +34,7 @@ const show = (n: number) => (n ? String(r1(n)) : '')
 
 export interface ReviewAction {
   label: string
-  variant: 'goal' | 'primary' | 'line'
+  variant: ButtonVariant
   onPick: (item: PickedItem) => void | Promise<void>
 }
 
@@ -97,109 +97,104 @@ export function Review({
 
   const set = (k: keyof Fields) => (e: ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
+  const numberRow = (k: keyof Fields, label: string, unitLabel: string) => (
+    <FieldRow label={label} unit={unitLabel}>
+      {(id, cls) => <input id={id} inputMode="decimal" value={f[k]} onChange={set(k)} placeholder="0" className={`num ${cls}`} />}
+    </FieldRow>
+  )
+
   return (
     <form
-      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault()
         pick(actions.length - 1)
       }}
     >
       {onBack && (
-        <button
-          type="button"
-          onClick={onBack}
-          className="-mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
+        <Button variant="plain" size="sm" onClick={onBack} icon={<ChevronLeft strokeWidth={2.5} />} className="-ml-3 mb-3 pl-1.5">
           {t('food.review.back')}
-        </button>
+        </Button>
       )}
 
-      <div className="flex items-start gap-4">
-        {candidate.image && (
-          <img src={candidate.image} alt="" className="h-16 w-16 shrink-0 border border-line object-cover" />
-        )}
-        <Field label={t('food.field.name')} className="min-w-0 flex-1" hint={candidate.brand || undefined}>
-          {(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required />}
-        </Field>
-      </div>
+      {candidate.image && (
+        <div className="mb-4 flex justify-center">
+          <img src={candidate.image} alt="" className="h-24 w-24 rounded-xl bg-card object-cover" />
+        </div>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          size="sm"
-          value={type}
-          onChange={setType}
-          options={[
-            { value: 'food', label: t('food.kind.food') },
-            { value: 'drink', label: t('food.kind.drink') },
-          ]}
+      <Group footer={candidate.brand || undefined}>
+        <FieldRow label={t('food.field.name')}>
+          {(id, cls) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} required className={cls} />}
+        </FieldRow>
+        <Row
+          title={t('food.field.kind')}
+          accessory={
+            <Segmented
+              size="sm"
+              label={t('food.field.kind')}
+              value={type}
+              onChange={setType}
+              options={[
+                { value: 'food', label: t('food.kind.food') },
+                { value: 'drink', label: t('food.kind.drink') },
+              ]}
+            />
+          }
         />
-        <p className="text-sm text-muted">
-          {per100 ? t('food.review.per100', { unit }) : t('food.review.perPortion')}
-        </p>
-      </div>
+      </Group>
 
-      {candidate.note && <p className="border-l-2 border-warn pl-3 text-sm text-muted">{candidate.note}</p>}
+      <Group
+        header={per100 ? t('food.review.per100', { unit }) : t('food.review.perPortion')}
+        footer={candidate.note}
+      >
+        {numberRow('calories', t('macro.calories'), t('unit.kcal'))}
+        {numberRow('protein', t('macro.protein'), t('unit.g'))}
+        {numberRow('carbs', t('macro.carbs'), t('unit.g'))}
+        {numberRow('fat', t('macro.fat'), t('unit.g'))}
+        {numberRow('fiber', t('food.macro.fiber'), t('unit.g'))}
+      </Group>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Field label={t('macro.calories')} unit={t('unit.kcal')} className="col-span-2 sm:col-span-1">
-          {(id) => <Input id={id} inputMode="decimal" value={f.calories} onChange={set('calories')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.protein')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.protein} onChange={set('protein')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.carbs')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.carbs} onChange={set('carbs')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.fat')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.fat} onChange={set('fat')} placeholder="0" />}
-        </Field>
-        <Field label={t('food.macro.fiber')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.fiber} onChange={set('fiber')} placeholder="0" />}
-        </Field>
-      </div>
-
-      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
-        <Field
+      <Group>
+        <FieldRow
           label={per100 ? t(type === 'drink' ? 'food.review.howMuchDrink' : 'food.review.howMuchEat') : t('food.review.servings')}
           unit={per100 ? unit : '×'}
-          className="w-40"
         >
-          {(id) => (
-            <Input
+          {(id, cls) => (
+            <input
               id={id}
               inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="num h-12 text-2xl font-bold"
+              className={`num ${cls} font-semibold`}
             />
           )}
-        </Field>
-        <div className="text-right">
-          <div className="text-[13px] font-medium text-muted">{t('food.review.youLog')}</div>
-          <div className="num text-[34px] font-bold leading-none">
-            {fmtNum(result.calories)}
-            <span className="ml-1 text-sm font-semibold text-muted">{t('unit.kcal')}</span>
-          </div>
-          <MacroLine as="div" className="mt-1 text-sm text-muted" protein={result.protein} carbs={result.carbs} fat={result.fat} />
-        </div>
+        </FieldRow>
+      </Group>
+
+      <div className="mb-5 flex items-end justify-between gap-4 rounded-xl bg-card p-4">
+        <Stat label={t('food.review.youLog')} value={fmtNum(result.calories)} unit={t('unit.kcal')} tone="move" />
+        <MacroLine as="div" className="justify-end pb-1 text-subhead" protein={result.protein} carbs={result.carbs} fat={result.fat} />
       </div>
 
-      <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
-        {actions.map((a, i) => (
-          <Button
-            key={a.label}
-            type={i === actions.length - 1 ? 'submit' : 'button'}
-            variant={a.variant}
-            size="lg"
-            disabled={!valid || (busy !== null && busy !== i)}
-            loading={busy === i}
-            onClick={i === actions.length - 1 ? undefined : () => pick(i)}
-          >
-            {a.label}
-          </Button>
-        ))}
+      <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
+        {[...actions.keys()].reverse().map((i) => {
+          const a = actions[i]
+          const main = i === actions.length - 1
+          return (
+            <Button
+              key={a.label}
+              type={main ? 'submit' : 'button'}
+              variant={a.variant}
+              size="lg"
+              className="sm:flex-1"
+              disabled={!valid || (busy !== null && busy !== i)}
+              loading={busy === i}
+              onClick={main ? undefined : () => pick(i)}
+            >
+              {a.label}
+            </Button>
+          )
+        })}
       </div>
     </form>
   )

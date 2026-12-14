@@ -1,9 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Plus, Undo2 } from 'lucide-react'
+import { Droplet, Plus } from 'lucide-react'
 import { fmtNum } from '@shared/format'
-import { Button, Meter, Panel } from '@shared/ui'
+import { Button, Card, ProgressBar, Rings, Stat } from '@shared/ui'
 
+const SIZES = [250, 500] as const
+
+/**
+ * Water tile: today's total against the goal, quick-add capsules, undo. On
+ * desktop the tile stretches to the nutrition card, so a ring fills the room.
+ */
 export function WaterPanel({
   total,
   goal,
@@ -30,51 +36,55 @@ export function WaterPanel({
   }
 
   return (
-    <Panel
+    <Card
       title={t('food.water.title')}
+      icon={<Droplet />}
+      tone="teal"
+      className="flex h-full flex-col"
       action={
-        canUndo && (
+        canUndo ? (
           <Button
             size="sm"
-            variant="ghost"
-            icon={<Undo2 className="h-3.5 w-3.5" />}
+            variant="plain"
+            className="-mr-2"
             loading={busy === 'undo'}
             disabled={busy !== null}
             onClick={() => run('undo', onUndo)}
           >
             {t('food.water.undo')}
           </Button>
-        )
+        ) : undefined
       }
     >
-      <p className="num mb-2 text-[34px] font-bold leading-none">
-        {fmtNum(total)}
-        <span className="text-xl font-semibold text-muted">
-          {' '}
-          / {fmtNum(goal)} {t('unit.ml')}
-        </span>
-      </p>
-      <Meter value={total} goal={goal} tone="blueline" />
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        {[
-          [250, t('food.water.glass')],
-          [500, t('food.water.bottle')],
-        ].map(([ml, label]) => (
+      <div className="flex flex-1 items-center gap-5">
+        <Rings
+          className="hidden lg:block"
+          size={128}
+          rings={[{ value: total, goal, tone: 'teal' }]}
+          label={`${fmtNum(total)} ${t('food.water.of', { goal: fmtNum(goal) })}`}
+        />
+        <div className="min-w-0 flex-1">
+          <Stat value={fmtNum(total)} unit={t('food.water.of', { goal: fmtNum(goal) })} />
+          <ProgressBar value={total} goal={goal} tone="teal" className="mt-3 lg:hidden" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 pt-4">
+        {SIZES.map((ml) => (
           <Button
             key={ml}
-            variant="line"
-            icon={<Plus className="h-4 w-4" />}
+            variant="gray"
+            icon={<Plus className="text-teal" strokeWidth={2.5} />}
+            aria-label={t(ml === 250 ? 'food.water.addGlass' : 'food.water.addBottle', { ml })}
             loading={busy === ml}
             disabled={busy !== null}
-            onClick={() => run(ml as number, () => onAdd(ml as number))}
+            onClick={() => run(ml, () => onAdd(ml))}
           >
             <span className="num">
               {ml} {t('unit.ml')}
             </span>
-            <span className="font-medium normal-case tracking-normal text-muted">{label}</span>
           </Button>
         ))}
       </div>
-    </Panel>
+    </Card>
   )
 }

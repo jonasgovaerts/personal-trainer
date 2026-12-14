@@ -1,111 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus, Search, X } from 'lucide-react'
-import { Button, Empty, Input, PageHeader, Segmented, Select, Spinner } from '@shared/ui'
+import { Plus, SearchX } from 'lucide-react'
+import { fmtNum } from '@shared/format'
+import { Button, Empty, IconButton, PageHeader, Spinner } from '@shared/ui'
 import { ExerciseForm } from '../components/ExerciseForm'
 import { ExerciseSheet } from '../components/ExerciseSheet'
 import { ExerciseTile } from '../components/ExerciseTile'
+import { FilterBar, ScopeSwitch } from '../components/Filters'
 import { GearHint } from '../components/GearHint'
 import { useExercises } from '../lib/data'
-import { emptyFilter, useFilteredExercises, useFilterOptions, type ExerciseFilter } from '../lib/filter'
+import { emptyFilter, useFilteredExercises, type ExerciseFilter } from '../lib/filter'
 import type { Exercise } from '../lib/types'
-import { useVocab } from '../lib/vocab'
 
-const PAGE = 40
-
-/** Search, body part, gear and source filters shared by the library and the builder picker. */
-export function FilterBar({
-  filter,
-  onChange,
-  list,
-  all,
-  onAll,
-  compact,
-}: {
-  filter: ExerciseFilter
-  onChange: (f: ExerciseFilter) => void
-  list: Exercise[] | undefined
-  all: boolean
-  onAll: (all: boolean) => void
-  compact?: boolean
-}) {
-  const { t } = useTranslation()
-  const v = useVocab()
-  const opts = useFilterOptions(list)
-  const set = <K extends keyof ExerciseFilter>(k: K, val: ExerciseFilter[K]) => onChange({ ...filter, [k]: val })
-  const parts = [...opts.parts].sort((a, b) => v.bodyPart(a).localeCompare(v.bodyPart(b)))
-  const gear = [...opts.gear].sort((a, b) => v.gear(a).localeCompare(v.gear(b)))
-
-  return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-        <Input
-          type="search"
-          value={filter.q}
-          onChange={(e) => set('q', e.target.value)}
-          placeholder={t('library.search')}
-          aria-label={t('library.search')}
-          className="pl-9"
-        />
-      </div>
-      <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]'}>
-        <Select value={filter.bodyPart} onChange={(e) => set('bodyPart', e.target.value)} aria-label={t('library.bodyPart')}>
-          <option value="">{t('library.anyBodyPart')}</option>
-          {parts.map((p) => (
-            <option key={p} value={p}>
-              {v.bodyPart(p)}
-            </option>
-          ))}
-        </Select>
-        <Select value={filter.gear} onChange={(e) => set('gear', e.target.value)} aria-label={t('library.gear')}>
-          <option value="">{t('library.anyGear')}</option>
-          {gear.map((q) => (
-            <option key={q.key} value={q.key}>
-              {v.gear(q)}
-            </option>
-          ))}
-        </Select>
-        {!compact && (
-          <Segmented
-            className="col-span-2 self-center justify-self-start sm:col-span-1"
-            value={all ? 'all' : 'mine'}
-            onChange={(val) => onAll(val === 'all')}
-            options={[
-              { value: 'mine', label: t('library.myGear') },
-              { value: 'all', label: t('library.everything') },
-            ]}
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          size="sm"
-          value={filter.source || 'any'}
-          onChange={(val) => set('source', val === 'any' ? '' : (val as ExerciseFilter['source']))}
-          options={[
-            { value: 'any', label: t('library.sourceAll') },
-            { value: 'hockey', label: t('source.hockey') },
-            { value: 'library', label: t('source.library') },
-            { value: 'custom', label: t('source.custom') },
-          ]}
-        />
-        {compact && (
-          <Segmented
-            size="sm"
-            value={all ? 'all' : 'mine'}
-            onChange={(val) => onAll(val === 'all')}
-            options={[
-              { value: 'mine', label: t('library.myGear') },
-              { value: 'all', label: t('library.everything') },
-            ]}
-          />
-        )}
-      </div>
-    </div>
-  )
-}
+const PAGE = 48
 
 export default function Library() {
   const { t } = useTranslation()
@@ -129,49 +37,52 @@ export default function Library() {
     <>
       <PageHeader
         title={t('library.title')}
-        kicker={data ? t('library.count', { count: data.length }) : undefined}
         actions={
-          <Button variant="line" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>
-            {t('library.new')}
-          </Button>
+          <IconButton label={t('library.new')} onClick={() => setEditing(null)}>
+            <Plus />
+          </IconButton>
         }
       />
       <GearHint />
 
-      <FilterBar filter={filter} onChange={setFilter} list={data} all={all} onAll={setAll} />
+      <FilterBar filter={filter} onChange={setFilter} list={data} />
 
-      <div className="mb-3 mt-5 flex items-center justify-between gap-3 border-b border-line pb-2">
-        <p className="num text-[15px] font-semibold uppercase tracking-board text-muted" aria-live="polite">
-          {t('library.showing', { count: list.length })}
+      <div className="mb-3 mt-4 flex min-h-8 items-center justify-between gap-3">
+        <p className="text-footnote text-label2" aria-live="polite">
+          {data ? t('library.showing', { count: list.length, n: fmtNum(list.length) }) : ''}
+          {filtered && (
+            <button type="button" onClick={() => setFilter(emptyFilter)} className="ml-2 text-tint hover:underline">
+              {t('library.clear')}
+            </button>
+          )}
         </p>
-        {filtered && (
-          <button
-            type="button"
-            onClick={() => setFilter(emptyFilter)}
-            className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden />
-            {t('library.clear')}
-          </button>
-        )}
+        <ScopeSwitch all={all} onAll={setAll} />
       </div>
 
       {loading && !data ? (
         <Spinner />
       ) : error ? (
-        <Empty title={t('library.loadErrorTitle')} action={<Button variant="line" onClick={reload}>{t('library.retry')}</Button>}>
+        <Empty
+          title={t('library.loadErrorTitle')}
+          action={
+            <Button variant="tinted" onClick={reload}>
+              {t('library.retry')}
+            </Button>
+          }
+        >
           {t('library.loadErrorBody')}
         </Empty>
       ) : list.length === 0 ? (
         <Empty
+          icon={<SearchX />}
           title={t('library.emptyTitle')}
           action={
             !all ? (
-              <Button variant="line" onClick={() => setAll(true)}>
+              <Button variant="tinted" onClick={() => setAll(true)}>
                 {t('library.searchEverything')}
               </Button>
             ) : (
-              <Button variant="line" onClick={() => setFilter(emptyFilter)}>
+              <Button variant="tinted" onClick={() => setFilter(emptyFilter)}>
                 {t('library.clear')}
               </Button>
             )
@@ -181,17 +92,19 @@ export default function Library() {
         </Empty>
       ) : (
         <>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
             {list.slice(0, limit).map((e) => (
               <ExerciseTile key={e.id} exercise={e} onOpen={() => navigate(`/library/${e.id}`)} />
             ))}
           </div>
           {list.length > limit && (
-            <div className="mt-5 flex flex-col items-center gap-2">
-              <p className="num text-sm text-muted">{t('library.shown', { shown: limit, total: list.length })}</p>
-              <Button variant="line" onClick={() => setLimit((n) => n + PAGE * 2)}>
+            <div className="mt-8 flex flex-col items-center gap-2">
+              <Button variant="gray" onClick={() => setLimit((n) => n + PAGE * 2)}>
                 {t('library.showMore')}
               </Button>
+              <p className="text-footnote text-label2">
+                {t('library.shown', { shown: fmtNum(limit), total: fmtNum(list.length) })}
+              </p>
             </div>
           )}
         </>

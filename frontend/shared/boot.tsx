@@ -4,13 +4,13 @@ import { BrowserRouter } from 'react-router-dom'
 import './styles.css'
 import { BootScreen } from './AppShell'
 import { initI18n, type Resources } from './i18n'
-import { applyTheme, getTheme } from './prefs'
+import { followSystemAppearance } from './prefs'
 import { SessionProvider } from './session'
 import { UIProvider } from './ui/feedback'
 
-/** Mounts an app: theme, i18n, router, session (meta + profile), toasts. */
+/** Mounts an app: appearance, i18n, router, session (meta + profile), toasts. */
 export function boot(resources: Resources, app: ReactNode) {
-  applyTheme(getTheme())
+  followSystemAppearance()
   initI18n(resources)
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

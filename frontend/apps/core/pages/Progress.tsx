@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { BarChart3, ChevronsUpDown, Dumbbell, HeartPulse, Repeat, Trophy, TrendingUp, Watch, Weight } from 'lucide-react'
 import { api, appUrl } from '@shared/api'
 import { chartChrome, useChartColors } from '@shared/chart'
 import { fmtDate, fmtDuration, fmtNum, localDate, parseDate } from '@shared/format'
-import { buttonClasses, Empty, PageHeader, Panel, Segmented, Select, Spinner, Stat } from '@shared/ui'
+import { buttonClasses, Card, Empty, PageHeader, SectionTitle, Segmented, Spinner, Stat } from '@shared/ui'
 import type { HealthActivity, HealthMetric, Workout } from '../lib/types'
 
 type Range = '7' | '30' | 'all'
@@ -38,49 +39,72 @@ export default function Progress() {
 
   return (
     <>
-      <PageHeader
-        title={t('progress.title')}
-        actions={
-          <Segmented
-            value={range}
-            onChange={setRange}
-            options={[
-              { value: '7', label: t('progress.range.7') },
-              { value: '30', label: t('progress.range.30') },
-              { value: 'all', label: t('progress.range.all') },
-            ]}
-          />
-        }
+      <PageHeader title={t('progress.title')} />
+
+      <Segmented
+        className="mb-6 flex w-full sm:max-w-sm"
+        label={t('progress.rangeLabel')}
+        value={range}
+        onChange={setRange}
+        options={[
+          { value: '7', label: t('progress.range.7') },
+          { value: '30', label: t('progress.range.30') },
+          { value: 'all', label: t('progress.range.all') },
+        ]}
       />
 
       {workouts === null ? (
         <Spinner />
       ) : coachDown ? (
-        <Empty title={t('progress.coachDownTitle')}>{t('progress.coachDown')}</Empty>
+        <Card>
+          <Empty icon={<Dumbbell />} title={t('progress.coachDownTitle')}>
+            {t('progress.coachDown')}
+          </Empty>
+        </Card>
       ) : workouts.length === 0 ? (
-        <Empty
-          title={t('progress.emptyTitle')}
-          action={
-            <a href={appUrl('coach', '/')} className={buttonClasses('primary', 'sm')}>
-              {t('today.startSession')}
-            </a>
-          }
-        >
-          {t('progress.empty')}
-        </Empty>
+        <Card>
+          <Empty
+            icon={<Dumbbell />}
+            title={t('progress.emptyTitle')}
+            action={
+              <a href={appUrl('coach', '/')} className={buttonClasses('tinted', 'sm')}>
+                {t('progress.startWorkout')}
+              </a>
+            }
+          >
+            {t('progress.empty')}
+          </Empty>
+        </Card>
       ) : (
         <Training workouts={inRange} all={workouts} days={days} />
       )}
 
-      <Health activities={activities.filter((a) => new Date(a.start).getTime() >= since)} hr={hr.filter((m) => parseDate(m.date).getTime() >= since)} />
+      <Health
+        activities={activities.filter((a) => new Date(a.start).getTime() >= since)}
+        hr={hr.filter((m) => parseDate(m.date).getTime() >= since)}
+      />
     </>
+  )
+}
+
+/** Small key above a chart: a coloured dot and a name per series. */
+function ChartKey({ items }: { items: { color: string; label: string; faded?: boolean }[] }) {
+  return (
+    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">
+      {items.map((i) => (
+        <span key={i.label} className="flex items-center gap-1.5 text-footnote text-label2">
+          <span className="h-2 w-2 rounded-full" style={{ background: i.color, opacity: i.faded ? 0.45 : 1 }} aria-hidden />
+          {i.label}
+        </span>
+      ))}
+    </div>
   )
 }
 
 function Training({ workouts, all, days }: { workouts: Workout[]; all: Workout[]; days: number | null }) {
   const { t } = useTranslation()
   const c = useChartColors()
-  const chrome = chartChrome(c)
+  const ch = chartChrome(c)
 
   const total = workouts.reduce((s, w) => s + volumeOf(w), 0)
   const last = workouts[0] ? volumeOf(workouts[0]) : 0
@@ -141,187 +165,208 @@ function Training({ workouts, all, days }: { workouts: Workout[]; all: Workout[]
 
   const [showAll, setShowAll] = useState(false)
   const maxFreq = frequency[0]?.[1] ?? 1
+  const trendText = trend === null ? '–' : `${trend > 0 ? '+' : trend < 0 ? '−' : ''}${Math.abs(trend)}`
 
   return (
     <>
-      <section className="mb-6 grid grid-cols-2 border-2 border-ink bg-board lg:grid-cols-4">
-        <div className="border-b border-r border-line p-4 lg:border-b-0">
-          <Stat label={t('progress.sessions')} value={workouts.length} />
-        </div>
-        <div className="border-b border-line p-4 lg:border-b-0 lg:border-r">
-          <Stat label={t('progress.volume')} value={fmtNum(total / 1000, 1)} unit="t" />
-        </div>
-        <div className="border-r border-line p-4">
-          <Stat label={t('progress.perSession')} value={workouts.length ? fmtNum(total / workouts.length) : '–'} unit="kg" />
-        </div>
-        <div className="p-4">
-          <Stat
-            label={t('progress.lastVsPrev')}
-            value={trend === null ? '–' : `${trend > 0 ? '+' : trend < 0 ? '−' : ''}${Math.abs(trend)}`}
-            unit={trend === null ? undefined : '%'}
-            tone={trend !== null && trend < 0 ? 'goal' : 'ink'}
-          />
-        </div>
-      </section>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card title={t('progress.sessions')} icon={<Dumbbell />} tone="orange">
+          <Stat value={workouts.length} />
+        </Card>
+        <Card title={t('progress.volume')} icon={<Weight />} tone="orange">
+          <Stat value={fmtNum(total / 1000, 1)} unit="t" />
+        </Card>
+        <Card title={t('progress.perSession')} icon={<BarChart3 />} tone="orange">
+          <Stat value={workouts.length ? fmtNum(total / workouts.length) : '–'} unit="kg" />
+        </Card>
+        <Card title={t('progress.lastVsPrev')} icon={<TrendingUp />} tone="orange">
+          <Stat value={trendText} unit={trend === null ? undefined : '%'} tone={trend !== null && trend < 0 ? 'red' : undefined} />
+        </Card>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Panel className="lg:col-span-2" title={t('progress.volumeChart')}>
-          <div className="h-60">
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+        <Card className="lg:col-span-2" title={t('progress.volumeChart')} icon={<BarChart3 />} tone="orange" meta={t('unit.kg')}>
+          <div className="-ml-2 h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={volumeData} margin={{ top: 8, right: 4, left: -12, bottom: 0 }}>
-                <CartesianGrid {...chrome.grid} />
-                <XAxis dataKey="day" {...chrome.axis} interval="preserveStartEnd" />
-                <YAxis {...chrome.axis} />
-                <Tooltip {...chrome.tooltip} cursor={{ fill: c.line, opacity: 0.4 }} formatter={(v: number) => [`${fmtNum(v)} kg`, t('progress.volume')]} />
-                <Bar dataKey="volume" fill={c.ink} isAnimationActive={false} />
+              <BarChart data={volumeData} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
+                <CartesianGrid {...ch.grid} />
+                <XAxis dataKey="day" {...ch.axis} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis {...ch.axis} width={44} />
+                <Tooltip {...ch.tooltip} cursor={{ fill: c.separator, opacity: 0.35 }} formatter={(v: number) => [`${fmtNum(v)} kg`, t('progress.volume')]} />
+                <Bar dataKey="volume" fill={c.orange} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </Panel>
+        </Card>
 
-        <Panel title={t('progress.mostTrained')}>
+        <Card title={t('progress.mostTrained')} icon={<Repeat />} tone="orange">
           {frequency.length === 0 ? (
-            <p className="text-sm text-muted">{t('progress.noSets')}</p>
+            <p className="py-6 text-subhead text-label2">{t('progress.noSets')}</p>
           ) : (
             <ol className="space-y-3">
-              {frequency.map(([name, count], i) => (
+              {frequency.map(([name, count]) => (
                 <li key={name}>
-                  <div className="flex items-baseline justify-between gap-2 text-[15px]">
-                    <span className="min-w-0 truncate">
-                      <span className="num mr-2 text-muted">{i + 1}</span>
-                      {name}
-                    </span>
-                    <span className="num font-semibold">{count}</span>
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-subhead">{name}</span>
+                    <span className="num shrink-0 text-subhead text-label2">{t('progress.times', { count })}</span>
                   </div>
-                  <div className="mt-1 h-1 bg-line">
-                    <div className="h-full bg-blueline" style={{ width: `${(count / maxFreq) * 100}%` }} />
+                  <div className="h-1.5 overflow-hidden rounded-full bg-fill">
+                    <div className="h-full rounded-full bg-orange" style={{ width: `${(count / maxFreq) * 100}%` }} />
                   </div>
                 </li>
               ))}
             </ol>
           )}
-        </Panel>
+        </Card>
+      </div>
 
-        <Panel
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+        <Card
           className="lg:col-span-2"
           title={t('progress.exercise')}
-          action={
-            names.length > 0 && (
-              <Select value={chosen} onChange={(e) => setExercise(e.target.value)} className="h-9 w-48 text-sm">
-                {names.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </Select>
-            )
-          }
+          icon={<TrendingUp />}
+          tone="orange"
+          action={names.length > 0 && <PlainPicker label={t('progress.chooseExercise')} value={chosen} onChange={setExercise} options={names} />}
         >
           {progression.length < 2 ? (
-            <p className="py-10 text-sm text-muted">{t('progress.exerciseEmpty')}</p>
-          ) : (
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={progression} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid {...chrome.grid} />
-                  <XAxis dataKey="date" {...chrome.axis} />
-                  <YAxis {...chrome.axis} domain={['dataMin - 5', 'dataMax + 5']} />
-                  <Tooltip {...chrome.tooltip} />
-                  <Legend wrapperStyle={{ fontSize: 13, color: c.muted }} />
-                  <Line type="linear" dataKey="top" name={t('progress.topSet')} stroke={c.ink} strokeWidth={2} dot={{ r: 3, fill: c.ink }} isAnimationActive={false} />
-                  <Line type="linear" dataKey="e1rm" name={t('progress.e1rm')} stroke={c.blueline} strokeWidth={2} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </Panel>
-
-        <Panel title={t('progress.bests')} bodyClassName="p-0">
-          {bests.length === 0 ? (
-            <p className="p-4 text-sm text-muted">{t('progress.noSets')}</p>
+            <p className="py-14 text-center text-subhead text-label2">{t('progress.exerciseEmpty')}</p>
           ) : (
             <>
-              <table className="w-full text-[15px]">
-                <tbody className="divide-y divide-line">
-                  {(showAll ? bests : bests.slice(0, 6)).map(([name, pr]) => (
-                    <tr key={name}>
-                      <td className="px-4 py-2.5">
-                        <span className="block truncate">{name}</span>
-                        <span className="text-xs text-muted">{fmtDate(pr.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                      </td>
-                      <td className="num whitespace-nowrap px-4 py-2.5 text-right text-xl font-bold">
-                        {fmtNum(pr.weight, 1)}
-                        <span className="text-xs font-semibold text-muted"> kg × {pr.reps}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ChartKey
+                items={[
+                  { color: c.orange, label: t('progress.topSet') },
+                  { color: c.orange, label: t('progress.e1rm'), faded: true },
+                ]}
+              />
+              <div className="-ml-2 h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={progression} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                    <CartesianGrid {...ch.grid} />
+                    <XAxis dataKey="date" {...ch.axis} minTickGap={24} />
+                    <YAxis {...ch.axis} width={44} domain={['dataMin - 5', 'dataMax + 5']} />
+                    <Tooltip {...ch.tooltip} />
+                    <Line type="monotone" dataKey="e1rm" name={t('progress.e1rm')} stroke={c.orange} strokeOpacity={0.45} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="top" name={t('progress.topSet')} stroke={c.orange} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
+        </Card>
+
+        <Card title={t('progress.bests')} icon={<Trophy />} tone="orange">
+          {bests.length === 0 ? (
+            <p className="py-6 text-subhead text-label2">{t('progress.noSets')}</p>
+          ) : (
+            <>
+              <ul className="-mb-1">
+                {(showAll ? bests : bests.slice(0, 6)).map(([name, pr]) => (
+                  <li key={name} className="hairline-b flex items-center justify-between gap-3 py-2 last:shadow-none">
+                    <span className="min-w-0">
+                      <span className="block truncate text-body">{name}</span>
+                      <span className="block text-footnote text-label2">{fmtDate(pr.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    </span>
+                    <span className="num shrink-0 text-right text-subhead text-label2">
+                      <span className="text-title3 font-semibold text-label">{fmtNum(pr.weight, 1)}</span> kg × {pr.reps}
+                    </span>
+                  </li>
+                ))}
+              </ul>
               {bests.length > 6 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll((s) => !s)}
-                  className="w-full border-t border-line px-4 py-2.5 text-left text-sm font-medium text-blueline hover:underline"
-                >
+                <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-2 text-subhead text-tint hover:opacity-70">
                   {showAll ? t('progress.showLess') : t('progress.showAll', { count: bests.length })}
                 </button>
               )}
             </>
           )}
-        </Panel>
+        </Card>
       </div>
     </>
+  )
+}
+
+/** iOS pull-down button: tinted text with up/down chevrons over a native select. */
+function PlainPicker({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[] }) {
+  return (
+    <label className="relative -mr-2 flex min-w-0 max-w-[55%] items-center">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 w-full cursor-pointer appearance-none truncate rounded-full bg-transparent pl-3 pr-7 text-subhead text-tint hover:bg-tint/10 focus:outline-none"
+      >
+        {options.map((n) => (
+          <option key={n}>{n}</option>
+        ))}
+      </select>
+      <ChevronsUpDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-tint" aria-hidden />
+    </label>
   )
 }
 
 function Health({ activities, hr }: { activities: HealthActivity[]; hr: HealthMetric[] }) {
   const { t } = useTranslation()
   const c = useChartColors()
-  const chrome = chartChrome(c)
+  const ch = chartChrome(c)
   if (activities.length === 0 && hr.length === 0) return null
 
   const hrData = hr.map((m) => ({ date: fmtDate(m.date), avg: Math.round(m.avg || m.qty), max: Math.round(m.max) }))
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-2">
-      <Panel title={t('progress.heartRate')}>
-        {hrData.length < 2 ? (
-          <p className="py-10 text-sm text-muted">{t('progress.hrEmpty')}</p>
-        ) : (
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={hrData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid {...chrome.grid} />
-                <XAxis dataKey="date" {...chrome.axis} />
-                <YAxis {...chrome.axis} />
-                <Tooltip {...chrome.tooltip} />
-                <Legend wrapperStyle={{ fontSize: 13 }} />
-                <Line type="linear" dataKey="avg" name={t('progress.hrAvg')} stroke={c.ink} strokeWidth={2} dot={false} isAnimationActive={false} />
-                <Line type="linear" dataKey="max" name={t('progress.hrMax')} stroke={c.goal} strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </Panel>
-      <Panel title={t('progress.activities')} bodyClassName="p-0">
-        {activities.length === 0 ? (
-          <p className="p-4 text-sm text-muted">{t('progress.activitiesEmpty')}</p>
-        ) : (
-          <ul className="scroll-thin max-h-[300px] divide-y divide-line overflow-y-auto">
-            {activities.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="min-w-0">
-                  <span className="block truncate text-[15px]">{a.name}</span>
-                  <span className="text-xs text-muted">{fmtDate(a.start, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                </span>
-                <span className="num flex shrink-0 gap-4 text-right text-sm">
-                  <span>{fmtDuration(a.duration_sec)}</span>
-                  <span className="w-16 font-semibold">{fmtNum(a.active_energy_kcal)} kcal</span>
-                  {a.avg_heart_rate > 0 && <span className="hidden w-14 text-muted sm:inline">{a.avg_heart_rate} bpm</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-    </div>
+    <>
+      <SectionTitle>{t('progress.health')}</SectionTitle>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card title={t('progress.heartRate')} icon={<HeartPulse />} tone="red" meta={t('progress.bpm')}>
+          {hrData.length < 2 ? (
+            <p className="py-14 text-center text-subhead text-label2">{t('progress.hrEmpty')}</p>
+          ) : (
+            <>
+              <ChartKey
+                items={[
+                  { color: c.red, label: t('progress.hrAvg') },
+                  { color: c.red, label: t('progress.hrMax'), faded: true },
+                ]}
+              />
+              <div className="-ml-2 h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={hrData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                    <CartesianGrid {...ch.grid} />
+                    <XAxis dataKey="date" {...ch.axis} minTickGap={24} />
+                    <YAxis {...ch.axis} width={40} />
+                    <Tooltip {...ch.tooltip} />
+                    <Line type="monotone" dataKey="max" name={t('progress.hrMax')} stroke={c.red} strokeOpacity={0.45} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="avg" name={t('progress.hrAvg')} stroke={c.red} strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
+        </Card>
+
+        <Card title={t('progress.activities')} icon={<Watch />} tone="orange" meta={activities.length > 0 ? activities.length : undefined}>
+          {activities.length === 0 ? (
+            <p className="py-6 text-subhead text-label2">{t('progress.activitiesEmpty')}</p>
+          ) : (
+            <ul className="scroll-thin -mb-1 max-h-[300px] overflow-y-auto">
+              {activities.map((a) => (
+                <li key={a.id} className="hairline-b flex items-center justify-between gap-3 py-2 last:shadow-none">
+                  <span className="min-w-0">
+                    <span className="block truncate text-body">{a.name}</span>
+                    <span className="num block text-footnote text-label2">
+                      {fmtDate(a.start, { weekday: 'short', day: 'numeric', month: 'short' })}, {fmtDuration(a.duration_sec)}
+                      {a.avg_heart_rate > 0 && `, ${a.avg_heart_rate} ${t('progress.bpm')}`}
+                    </span>
+                  </span>
+                  <span className="num shrink-0 text-subhead text-label2">
+                    {fmtNum(a.active_energy_kcal)} {t('unit.kcal')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
   )
 }
+

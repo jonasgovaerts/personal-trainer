@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, Trash2, Upload } from 'lucide-react'
+import { addWeeks, startOfWeek } from 'date-fns'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Dumbbell, Flame, History as HistoryIcon, Upload } from 'lucide-react'
 import { api } from '@shared/api'
-import { useScoreboard } from '@shared/AppShell'
-import { cn } from '@shared/cn'
+import { chartChrome, useChartColors } from '@shared/chart'
 import { fmtDate, fmtNum, parseDate } from '@shared/format'
-import { Button, Empty, IconButton, PageHeader, Rule, Spinner, Tag } from '@shared/ui'
+import { ActivityIndicator, Button, Card, Empty, Group, IconButton, IconTile, PageHeader, Row, Sheet, Spinner, Stat } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { invalidate, paths, useErrorText, useHistory } from '../lib/data'
 import { weekStats } from '../lib/start'
@@ -19,6 +19,7 @@ import type { Workout, WorkoutLog } from '../lib/types'
 // body size and never writes the file to disk.
 const ACTIVITY_EXT = /\.(fit|gpx|tcx)$/i
 const MAX_UPLOAD = 10 << 20
+const WEEKS = 8
 
 interface ChatReply {
   reply: string
@@ -53,15 +54,26 @@ function byExercise(logs: WorkoutLog[]) {
   return [...groups.values()]
 }
 
+/** Volume (kg) and sets per week for the last WEEKS weeks, oldest first. */
+function weekly(history: Workout[]) {
+  const first = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), -(WEEKS - 1))
+  const out = Array.from({ length: WEEKS }, (_, i) => ({ start: addWeeks(first, i), volume: 0, sets: 0 }))
+  for (const w of history) {
+    const d = parseDate(w.date)
+    const i = Math.floor((d.getTime() - first.getTime()) / (7 * 86400000))
+    if (i < 0 || i >= WEEKS) continue
+    const s = summary(w)
+    out[i].volume += s.volume
+    out[i].sets += s.sets
+  }
+  return out
+}
+
 export default function History() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const history = useHistory()
-  const week = weekStats(history.data)
-
-  useScoreboard([
-    { label: t('board.week'), value: week.sessions, of: t('board.sessions', { count: week.sessions }) },
-    { label: t('board.sets'), value: week.sets },
-  ])
+  const [open, setOpen] = useState<number | null>(null)
 
   const months = useMemo(() => {
     const out: { key: string; label: string; workouts: Workout[] }[] = []
@@ -78,13 +90,11 @@ export default function History() {
     return out
   }, [history.data])
 
+  const current = history.data?.find((w) => w.id === open) ?? null
+
   return (
     <>
-      <PageHeader
-        title={t('history.title')}
-        kicker={history.data ? t('history.count', { count: history.data.length }) : undefined}
-        actions={<ImportButton onDone={history.reload} />}
-      />
+      <PageHeader title={t('history.title')} actions={<ImportButton onDone={history.reload} />} />
 
       {history.loading && !history.data ? (
         <Spinner />
@@ -92,7 +102,7 @@ export default function History() {
         <Empty
           title={t('history.loadErrorTitle')}
           action={
-            <Button variant="line" onClick={history.reload}>
+            <Button variant="tinted" onClick={history.reload}>
               {t('library.retry')}
             </Button>
           }
@@ -101,47 +111,148 @@ export default function History() {
         </Empty>
       ) : months.length === 0 ? (
         <Empty
+          icon={<HistoryIcon />}
           title={t('history.emptyTitle')}
           action={
-            <Link to="/" className="font-medium text-blueline underline-offset-4 hover:underline">
+            <Button variant="tinted" onClick={() => navigate('/')}>
               {t('history.emptyAction')}
-            </Link>
+            </Button>
           }
         >
           {t('history.emptyBody')}
         </Empty>
       ) : (
-        <div className="space-y-8">
+        <>
+          <Summary history={history.data ?? []} />
           {months.map((m) => (
-            <section key={m.key}>
-              <Rule>{m.label}</Rule>
-              <ol className="mt-3 divide-y divide-line border-y border-line">
-                {m.workouts.map((w) => (
-                  <Entry key={w.id} workout={w} onDeleted={history.reload} />
-                ))}
-              </ol>
-            </section>
+            <Group key={m.key} header={m.label}>
+              {m.workouts.map((w) => (
+                <Entry key={w.id} workout={w} onOpen={() => setOpen(w.id)} />
+              ))}
+            </Group>
           ))}
-        </div>
+        </>
       )}
+
+      <WorkoutSheet
+        workout={current}
+        onClose={() => setOpen(null)}
+        onDeleted={() => {
+          setOpen(null)
+          history.reload()
+        }}
+      />
     </>
   )
 }
 
-function Entry({ workout: w, onDeleted }: { workout: Workout; onDeleted: () => void }) {
+/* ------------------------------------------------------------------ summary */
+
+function Summary({ history }: { history: Workout[] }) {
+  const { t } = useTranslation()
+  const c = useChartColors()
+  const ch = chartChrome(c)
+  const weeks = useMemo(() => weekly(history), [history])
+  const week = weekStats(history)
+  const burned = useMemo(() => {
+    const monday = startOfWeek(new Date(), { weekStartsOn: 1 })
+    return history.filter((w) => parseDate(w.date) >= monday).reduce((n, w) => n + (w.calories_burned || 0), 0)
+  }, [history])
+  // Bodyweight-only training has no volume; chart sets instead.
+  const byVolume = weeks.some((w) => w.volume > 0)
+  const key = byVolume ? 'volume' : 'sets'
+  const data = weeks.map((w) => ({ label: fmtDate(w.start, { day: 'numeric', month: 'short' }), value: Math.round(w[key]) }))
+  const thisWeek = data[data.length - 1]?.value ?? 0
+
+  return (
+    <div className="mb-8 grid gap-3 md:grid-cols-[3fr_2fr]">
+      <Card
+        title={byVolume ? t('history.weeklyVolume') : t('history.weeklySets')}
+        icon={<Dumbbell />}
+        tone="orange"
+        meta={t('history.lastWeeks', { count: WEEKS })}
+      >
+        <Stat value={fmtNum(thisWeek)} unit={byVolume ? t('unit.kg') : t('history.setsUnit')} sub={t('history.thisWeek')} />
+        <div className="-mx-1 mt-3 h-36">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
+              <CartesianGrid {...ch.grid} />
+              <XAxis dataKey="label" {...ch.axis} interval="preserveStartEnd" minTickGap={12} />
+              <YAxis {...ch.axis} width={40} orientation="right" tickCount={3} tickFormatter={(n: number) => fmtNum(n)} allowDecimals={false} />
+              <Tooltip
+                {...ch.tooltip}
+                cursor={{ fill: c.separator, fillOpacity: 0.35 }}
+                formatter={(n: number) => [`${fmtNum(n)} ${byVolume ? t('unit.kg') : t('history.setsUnit')}`, '']}
+                separator=""
+              />
+              <Bar dataKey="value" fill={c.orange} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <Card title={t('week.title')} icon={<Flame />} tone="orange" meta={t('week.since')}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+          <Stat value={week.sessions} unit={t('week.sessions', { count: week.sessions })} />
+          <Stat value={week.sets} unit={t('week.sets', { count: week.sets })} />
+          {burned > 0 && <Stat value={fmtNum(burned)} unit={t('unit.kcal')} sub={t('history.burned')} />}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+/* -------------------------------------------------------------------- rows */
+
+function useWorkoutText() {
+  const { t } = useTranslation()
+  return (w: Workout) => {
+    const s = summary(w)
+    const parts: string[] = []
+    if ((w.logs ?? []).length) {
+      parts.push(t('history.exercises', { count: s.exercises }), t('history.sets', { count: s.sets }))
+      if (s.volume > 0) parts.push(t('history.volume', { kg: fmtNum(s.volume) }))
+    }
+    if (w.calories_burned > 0) parts.push(`${fmtNum(w.calories_burned)} ${t('unit.kcal')}`)
+    return { name: w.notes?.trim() || t('history.untitled'), line: parts.join(', ') || t('history.noSets'), ...s }
+  }
+}
+
+function Entry({ workout: w, onOpen }: { workout: Workout; onOpen: () => void }) {
+  const text = useWorkoutText()(w)
+  const imported = (w.logs ?? []).length === 0
+  return (
+    <Row
+      icon={
+        <IconTile tone="orange" size={36}>
+          {imported ? <Flame /> : <Dumbbell />}
+        </IconTile>
+      }
+      title={text.name}
+      subtitle={text.line}
+      value={fmtDate(w.date, { weekday: 'short', day: 'numeric' })}
+      onClick={onOpen}
+      chevron
+    />
+  )
+}
+
+/* ------------------------------------------------------------------- detail */
+
+function WorkoutSheet({ workout, onClose, onDeleted }: { workout: Workout | null; onClose: () => void; onDeleted: () => void }) {
   const { t } = useTranslation()
   const { toast, confirm } = useUI()
   const errorText = useErrorText()
-  const [open, setOpen] = useState(false)
-  const d = parseDate(w.date)
-  const s = summary(w)
-  const name = w.notes?.trim() || t('history.untitled')
-  const logs = w.logs ?? []
-  const panelId = `workout-${w.id}`
+  const describe = useWorkoutText()
+  const [last, setLast] = useState<Workout | null>(workout)
+  if (workout && workout !== last) setLast(workout)
+  const w = workout ?? last
+  const text = w ? describe(w) : null
 
   const remove = () =>
+    w &&
+    text &&
     confirm(
-      t('history.deleteConfirm', { name }),
+      t('history.deleteConfirm', { name: text.name }),
       async () => {
         try {
           await api.coach.del(`/api/workouts/${w.id}`)
@@ -156,88 +267,50 @@ function Entry({ workout: w, onDeleted }: { workout: Workout; onDeleted: () => v
     )
 
   return (
-    <li>
-      <div className="flex items-stretch gap-3 py-3">
-        <div className="flex w-12 shrink-0 flex-col items-center justify-center border border-line bg-board py-1">
-          <span className="font-display text-[11px] font-semibold uppercase tracking-board text-muted">
-            {fmtDate(d, { weekday: 'short' })}
-          </span>
-          <span className="num font-display text-2xl font-bold leading-none">{d.getDate()}</span>
-        </div>
-
-        <button
-          type="button"
-          className="min-w-0 flex-1 text-left disabled:cursor-default"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          disabled={logs.length === 0}
-        >
-          <span className="flex items-center gap-1.5">
-            <span className="truncate font-display text-lg font-semibold uppercase leading-tight tracking-tight">{name}</span>
-            {logs.length > 0 && (
-              <ChevronDown
-                className={cn('h-4 w-4 shrink-0 text-muted transition-transform', open && 'rotate-180')}
-                aria-hidden
-              />
+    <Sheet open={!!workout} onClose={onClose} title={text?.name ?? ''}>
+      {w && text && (
+        <>
+          <p className="mb-4 px-1 text-subhead text-label2">
+            {fmtDate(w.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </p>
+          <div className="mb-7 grid grid-cols-3 gap-3 rounded-xl bg-card p-4">
+            <Stat label={t('history.exercisesLabel')} value={text.exercises} size="sm" />
+            <Stat label={t('history.setsLabel')} value={text.sets} size="sm" />
+            {text.volume > 0 ? (
+              <Stat label={t('history.volumeLabel')} value={fmtNum(text.volume)} unit={t('unit.kg')} size="sm" />
+            ) : (
+              <Stat label={t('history.burned')} value={w.calories_burned > 0 ? fmtNum(w.calories_burned) : '–'} unit={w.calories_burned > 0 ? t('unit.kcal') : undefined} size="sm" />
             )}
-          </span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            {logs.length > 0 && (
-              <>
-                <span className="num">{t('history.sets', { count: s.sets })}</span>
-                <span className="num">{t('history.exercises', { count: s.exercises })}</span>
-                {s.volume > 0 && <span className="num">{t('history.volume', { kg: fmtNum(s.volume) })}</span>}
-              </>
-            )}
-            {w.calories_burned > 0 && (
-              <Tag tone="blueline" className="num">
-                {fmtNum(w.calories_burned)} {t('unit.kcal')}
-              </Tag>
-            )}
-            {logs.length === 0 && w.calories_burned <= 0 && <span>{t('history.noSets')}</span>}
-          </span>
-        </button>
+          </div>
 
-        <IconButton label={t('history.delete', { name })} tone="danger" onClick={remove} className="self-center">
-          <Trash2 className="h-4 w-4" />
-        </IconButton>
-      </div>
+          {byExercise(w.logs ?? []).map((g) => (
+            <Group key={g.name} header={g.name}>
+              {g.logs
+                .flatMap((l) => Array.from({ length: setCount(l) }, () => l))
+                .map((l, i) => (
+                  <Row
+                    key={i}
+                    title={t('history.setN', { n: i + 1 })}
+                    value={
+                      l.weight_kg > 0
+                        ? t('history.setWeighted', { reps: l.reps, kg: fmtNum(l.weight_kg, 2) })
+                        : t('history.setReps', { count: l.reps })
+                    }
+                  />
+                ))}
+            </Group>
+          ))}
 
-      <AnimatePresence initial={false}>
-        {open && logs.length > 0 && (
-          <motion.div
-            id={panelId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            <ul className="space-y-3 pb-4 pl-[3.75rem]">
-              {byExercise(logs).map((g) => (
-                <li key={g.name}>
-                  <p className="text-[15px] font-medium">{g.name}</p>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {g.logs.flatMap((l) =>
-                      Array.from({ length: setCount(l) }, (_, i) => (
-                        <span key={`${l.id}-${i}`} className="num border border-line bg-board px-2 py-0.5 text-sm">
-                          {l.weight_kg > 0
-                            ? t('history.setWeighted', { reps: l.reps, kg: fmtNum(l.weight_kg, 2) })
-                            : t('history.setReps', { reps: l.reps })}
-                        </span>
-                      )),
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </li>
+          <Group>
+            <Row title={t('history.deleteAction')} destructive center onClick={remove} />
+          </Group>
+        </>
+      )}
+    </Sheet>
   )
 }
+
+/* ------------------------------------------------------------------- import */
 
 /** Hidden file input that sends a .fit/.gpx/.tcx file to core's AI coach. */
 function ImportButton({ onDone }: { onDone: () => void }) {
@@ -294,15 +367,9 @@ function ImportButton({ onDone }: { onDone: () => void }) {
           if (f) upload(f)
         }}
       />
-      <Button
-        variant="line"
-        loading={busy}
-        icon={<Upload className="h-4 w-4" />}
-        onClick={() => input.current?.click()}
-        title={t('history.importHint')}
-      >
-        {t('history.import')}
-      </Button>
+      <IconButton label={t('history.import')} title={t('history.importHint')} onClick={() => input.current?.click()} disabled={busy}>
+        {busy ? <ActivityIndicator size={20} /> : <Upload />}
+      </IconButton>
     </>
   )
 }

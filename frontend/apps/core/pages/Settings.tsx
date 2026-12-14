@@ -1,27 +1,39 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, RefreshCw } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Copy, Dumbbell, Heart, KeyRound, Link2, RotateCcw } from 'lucide-react'
 import { api, appUrl, ApiError } from '@shared/api'
 import { fmtNum } from '@shared/format'
 import { useSession } from '@shared/session'
-import { Button, buttonClasses, Field, IconButton, Input, PageHeader, Panel } from '@shared/ui'
+import { Button, FieldRow, Group, IconButton, IconTile, PageHeader, Row } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { bodyFrom, draftFrom, ProfileForm, type ProfileDraft } from '../components/ProfileForm'
-import { calculateGoals, phase } from '../lib/goals'
+import { ageFrom, calculateGoals, phase } from '../lib/goals'
+
+type GoalKey = 'goal_calories' | 'goal_protein' | 'goal_carbs' | 'goal_fat' | 'goal_water_ml'
 
 export default function Settings({ onRerunSetup }: { onRerunSetup: () => void }) {
   const { t } = useTranslation()
   const { profile, refreshProfile } = useSession()
   const { toast } = useUI()
-  const [draft, setDraft] = useState<ProfileDraft>(() => draftFrom(profile))
-  const [goals, setGoals] = useState({
+  const initialGoals = () => ({
     goal_calories: String(profile.goal_calories || ''),
     goal_protein: String(profile.goal_protein || ''),
     goal_carbs: String(profile.goal_carbs || ''),
     goal_fat: String(profile.goal_fat || ''),
     goal_water_ml: String(profile.goal_water_ml || 2500),
   })
+  const [draft, setDraft] = useState<ProfileDraft>(() => draftFrom(profile))
+  const [goals, setGoals] = useState<Record<GoalKey, string>>(initialGoals)
   const [saving, setSaving] = useState(false)
+  // After a save, take the stored profile back as the form state (rounded goals etc.).
+  const resync = useRef(false)
+  useEffect(() => {
+    if (!resync.current) return
+    resync.current = false
+    setDraft(draftFrom(profile))
+    setGoals(initialGoals())
+  }, [profile])
 
   const body = bodyFrom(draft)
   const calc = calculateGoals(body)
@@ -31,6 +43,9 @@ export default function Settings({ onRerunSetup }: { onRerunSetup: () => void })
     Number(goals.goal_carbs) !== calc.goal_carbs ||
     Number(goals.goal_fat) !== calc.goal_fat
 
+  const dirty =
+    JSON.stringify(draft) !== JSON.stringify(draftFrom(profile)) || JSON.stringify(goals) !== JSON.stringify(initialGoals())
+
   const useCalculated = () =>
     setGoals((g) => ({
       ...g,
@@ -39,6 +54,11 @@ export default function Settings({ onRerunSetup }: { onRerunSetup: () => void })
       goal_carbs: String(calc.goal_carbs),
       goal_fat: String(calc.goal_fat),
     }))
+
+  const revert = () => {
+    setDraft(draftFrom(profile))
+    setGoals(initialGoals())
+  }
 
   const save = async () => {
     setSaving(true)
@@ -53,6 +73,7 @@ export default function Settings({ onRerunSetup }: { onRerunSetup: () => void })
         last_weight_update:
           body.current_weight !== profile.current_weight ? new Date().toISOString() : profile.last_weight_update,
       })
+      resync.current = true
       await refreshProfile()
       toast(t('settings.saved'), 'success')
     } catch (err) {
@@ -63,80 +84,137 @@ export default function Settings({ onRerunSetup }: { onRerunSetup: () => void })
     }
   }
 
-  const goalField = (k: keyof typeof goals, label: string, unit: string) => (
-    <Field label={label} unit={unit}>
-      {(id) => (
-        <Input
+  const goalRow = (k: GoalKey, label: string, unit: string) => (
+    <FieldRow key={k} label={label} unit={unit}>
+      {(id, cls) => (
+        <input
           id={id}
           type="number"
           inputMode="numeric"
+          placeholder="0"
           value={goals[k]}
           onChange={(e) => setGoals((g) => ({ ...g, [k]: e.target.value }))}
-          className="num text-lg"
+          className={`${cls} num`}
         />
       )}
-    </Field>
+    </FieldRow>
   )
 
+  const name = profile.name || profile.username
+  const age = profile.birth_date ? ageFrom(profile.birth_date) : 0
+
   return (
-    <>
-      <PageHeader
-        title={t('settings.title')}
-        actions={
-          <Button variant="goal" onClick={save} loading={saving}>
-            {t('settings.save')}
-          </Button>
-        }
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title={t('settings.title')} />
+
+      {/* The "Apple Account" row at the top of Settings. */}
+      <Group>
+        <div className="flex items-center gap-4 px-4 py-3">
+          <span
+            className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#A5A5AB] to-[#86868C] text-title2 font-semibold text-white"
+            aria-hidden
+          >
+            {initialsOf(name)}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-title3 font-semibold">{name}</span>
+            <span className="block truncate text-subhead text-label2">
+              {[t(`position.${profile.hockey_position}`, { defaultValue: profile.hockey_position }), age > 0 && t('settings.age', { count: age })]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </span>
+        </div>
+      </Group>
+
+      <ProfileForm
+        value={draft}
+        onChange={setDraft}
+        headers
+        footers={{
+          body: t('settings.bodyFooter', { phase: t(`phase.${phase(body.current_weight, body.target_weight)}`).toLowerCase() }),
+        }}
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title={t('settings.profile')}>
-          <ProfileForm value={draft} onChange={setDraft} />
-        </Panel>
+      <Group
+        header={t('settings.goals')}
+        footer={
+          <>
+            {t('settings.calculated', {
+              kcal: fmtNum(calc.goal_calories),
+              phase: t(`phase.${phase(body.current_weight, body.target_weight)}`).toLowerCase(),
+            })}{' '}
+            {t('setup.goals.how', { bmr: fmtNum(calc.bmr), tdee: fmtNum(calc.tdee) })}
+          </>
+        }
+      >
+        {goalRow('goal_calories', t('macro.calories'), 'kcal')}
+        {goalRow('goal_protein', t('macro.protein'), 'g')}
+        {goalRow('goal_carbs', t('macro.carbs'), 'g')}
+        {goalRow('goal_fat', t('macro.fat'), 'g')}
+        {goalRow('goal_water_ml', t('settings.water'), 'ml')}
+        {differs && <Row title={t('settings.useCalculated')} onClick={useCalculated} />}
+      </Group>
 
-        <div className="space-y-6">
-          <Panel title={t('settings.goals')}>
-            <div className="mb-4 border-l-4 border-blueline bg-ice px-4 py-3 text-sm">
-              <p>
-                {t('settings.calculated', {
-                  kcal: fmtNum(calc.goal_calories),
-                  phase: t(`phase.${phase(body.current_weight, body.target_weight)}`).toLowerCase(),
-                })}
-              </p>
-              <p className="mt-1 text-muted">{t('setup.goals.how', { bmr: fmtNum(calc.bmr), tdee: fmtNum(calc.tdee) })}</p>
-              {differs && (
-                <button type="button" onClick={useCalculated} className="mt-2 font-medium text-blueline hover:underline">
-                  {t('settings.useCalculated')}
-                </button>
-              )}
+      <HealthConnection />
+
+      <Group>
+        <Row
+          href={appUrl('coach', '/gear')}
+          icon={
+            <IconTile tone="orange">
+              <Dumbbell />
+            </IconTile>
+          }
+          title={t('settings.gear')}
+          value={t('app.coach')}
+        />
+        <Row
+          onClick={onRerunSetup}
+          icon={
+            <IconTile tone="gray">
+              <RotateCcw />
+            </IconTile>
+          }
+          title={t('settings.rerun')}
+          chevron
+        />
+      </Group>
+      <p className="-mt-5 mb-7 px-4 text-footnote text-label2">{t('settings.gearDesc')}</p>
+
+      {/* Save bar: appears once something changed, floats above the tab bar. */}
+      <AnimatePresence>
+        {dirty && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.2 }}
+            className="sticky bottom-[88px] z-20 flex justify-center md:bottom-6"
+          >
+            <div className="material-bar flex items-center gap-1 rounded-full p-1.5 shadow-float ring-[0.5px] ring-black/5 dark:ring-white/10">
+              <Button variant="plain" onClick={revert} disabled={saving}>
+                {t('settings.revert')}
+              </Button>
+              <Button onClick={save} loading={saving}>
+                {t('settings.save')}
+              </Button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {goalField('goal_calories', t('macro.calories'), 'kcal')}
-              {goalField('goal_water_ml', t('settings.water'), 'ml')}
-              {goalField('goal_protein', t('macro.protein'), 'g')}
-              {goalField('goal_carbs', t('macro.carbs'), 'g')}
-              {goalField('goal_fat', t('macro.fat'), 'g')}
-            </div>
-          </Panel>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
 
-          <HealthConnection />
-
-          <Panel title={t('settings.gear')}>
-            <p className="mb-3 text-sm text-muted">{t('settings.gearDesc')}</p>
-            <a href={appUrl('coach', '/gear')} className={buttonClasses('line', 'sm')}>
-              {t('settings.openGear')}
-            </a>
-          </Panel>
-
-          <Panel title={t('settings.setup')}>
-            <p className="mb-3 text-sm text-muted">{t('settings.setupDesc')}</p>
-            <Button variant="line" size="sm" onClick={onRerunSetup}>
-              {t('settings.rerun')}
-            </Button>
-          </Panel>
-        </div>
-      </div>
-    </>
+function initialsOf(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase())
+      .join('') || '?'
   )
 }
 
@@ -175,41 +253,58 @@ function HealthConnection() {
       : generate()
 
   return (
-    <Panel title={t('settings.health.title')}>
-      <p className="mb-4 text-sm text-muted">{t('settings.health.desc')}</p>
-      <div className="space-y-3">
-        <Field label={t('settings.health.endpoint')}>
-          {(id) => (
-            <div className="flex gap-2">
-              <Input id={id} readOnly value={endpoint} className="text-sm" />
-              <IconButton label={t('settings.health.copy')} onClick={() => copy(endpoint)} className="h-11 w-11 border-line">
-                <Copy className="h-4 w-4" />
+    <>
+      <Group header={t('settings.health.title')}>
+        <Row
+          icon={
+            <IconTile tone="red">
+              <Heart fill="currentColor" />
+            </IconTile>
+          }
+          title={t('settings.health.status')}
+          value={key ? t('settings.health.on') : t('settings.health.off')}
+        />
+        <Row
+          icon={
+            <IconTile tone="gray">
+              <Link2 />
+            </IconTile>
+          }
+          title={t('settings.health.endpoint')}
+          subtitle={<span className="break-all">{endpoint}</span>}
+          accessory={
+            <IconButton label={t('settings.health.copyEndpoint')} className="-mr-2" onClick={() => copy(endpoint)}>
+              <Copy />
+            </IconButton>
+          }
+        />
+        <Row
+          icon={
+            <IconTile tone="gray">
+              <KeyRound />
+            </IconTile>
+          }
+          title={t('settings.health.key')}
+          subtitle={<span className="break-all font-mono text-footnote">{key || t('settings.health.noKey')}</span>}
+          accessory={
+            key ? (
+              <IconButton label={t('settings.health.copyKey')} className="-mr-2" onClick={() => copy(key)}>
+                <Copy />
               </IconButton>
-            </div>
-          )}
-        </Field>
-        <Field label={t('settings.health.key')}>
-          {(id) => (
-            <div className="flex gap-2">
-              <Input id={id} readOnly value={key || t('settings.health.noKey')} className="text-sm" />
-              {key && (
-                <IconButton label={t('settings.health.copy')} onClick={() => copy(key)} className="h-11 w-11 border-line">
-                  <Copy className="h-4 w-4" />
-                </IconButton>
-              )}
-            </div>
-          )}
-        </Field>
-        <Button variant="line" size="sm" icon={<RefreshCw className="h-4 w-4" />} loading={busy} onClick={rotate}>
-          {key ? t('settings.health.rotate') : t('settings.health.generate')}
-        </Button>
+            ) : undefined
+          }
+        />
+        <Row title={busy ? t('settings.health.working') : key ? t('settings.health.rotate') : t('settings.health.generate')} onClick={busy ? undefined : rotate} />
+      </Group>
+      <div className="-mt-5 mb-7 px-4 text-footnote text-label2">
+        <p className="mt-1.5">{t('settings.health.desc')}</p>
+        <ol className="mt-1.5 list-decimal space-y-0.5 pl-4">
+          <li>{t('settings.health.step1')}</li>
+          <li>{t('settings.health.step2')}</li>
+          <li>{t('settings.health.step3')}</li>
+          <li>{t('settings.health.step4')}</li>
+        </ol>
       </div>
-      <ol className="mt-5 list-inside list-decimal space-y-1.5 border-t border-line pt-4 text-sm text-muted">
-        <li>{t('settings.health.step1')}</li>
-        <li>{t('settings.health.step2')}</li>
-        <li>{t('settings.health.step3')}</li>
-        <li>{t('settings.health.step4')}</li>
-      </ol>
-    </Panel>
+    </>
   )
 }

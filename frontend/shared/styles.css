@@ -1,68 +1,82 @@
-@import '@fontsource/barlow-condensed/500.css';
-@import '@fontsource/barlow-condensed/600.css';
-@import '@fontsource/barlow-condensed/700.css';
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  /* Day game: arena ice under house lights. */
+  /* iOS system colours, light appearance. Label greys are the opaque
+     equivalents of the translucent system labels on a white row. */
   :root {
-    --ice: 244 246 248;
-    --board: 255 255 255;
-    --ink: 11 27 43;
-    --muted: 74 90 106;
-    --line: 213 220 227;
-    --goal: 215 38 61;
-    --blueline: 29 78 137;
-    --good: 21 122 84;
-    --warn: 178 106 0;
-    --sb: 11 27 43;
-    --sb-ink: 234 240 245;
-    --sb-dim: 125 145 165;
+    --canvas: 242 242 247;
+    --card: 255 255 255;
+    --raised: 242 242 247;
+    --label: 0 0 0;
+    --label2: 110 110 115;
+    --label3: 174 174 178;
+    --separator: 198 198 200;
+    --fill: 233 233 235;
+    --tint: 0 122 255;
+    --red: 255 59 48;
+    --orange: 255 149 0;
+    --yellow: 255 204 0;
+    --green: 52 199 89;
+    --teal: 48 176 199;
+    --indigo: 88 86 214;
+    --pink: 255 45 85;
+    --purple: 175 82 222;
+    --move: 250 17 79;
+    --exercise: 52 199 89;
+    --stand: 0 175 210;
+    --bar: 249 249 249;
     color-scheme: light;
   }
-  /* Night game: lights down, the board glows. */
+  /* Dark appearance: dimmer backgrounds, brighter foregrounds. */
   .dark {
-    --ice: 10 18 27;
-    --board: 17 28 39;
-    --ink: 234 240 245;
-    --muted: 140 158 176;
-    --line: 34 49 63;
-    --goal: 255 71 87;
-    --blueline: 76 141 219;
-    --good: 52 199 140;
-    --warn: 255 184 0;
-    --sb: 5 11 18;
-    --sb-ink: 234 240 245;
-    --sb-dim: 110 130 150;
+    --canvas: 0 0 0;
+    --card: 28 28 30;
+    --raised: 44 44 46;
+    --label: 255 255 255;
+    --label2: 152 152 159;
+    --label3: 92 92 97;
+    --separator: 56 56 58;
+    --fill: 44 44 46;
+    --tint: 10 132 255;
+    --red: 255 69 58;
+    --orange: 255 159 10;
+    --yellow: 255 214 10;
+    --green: 48 209 88;
+    --teal: 64 200 224;
+    --indigo: 94 92 230;
+    --pink: 255 55 95;
+    --purple: 191 90 242;
+    --move: 250 17 79;
+    --exercise: 166 255 0;
+    --stand: 0 255 246;
+    --bar: 22 22 24;
     color-scheme: dark;
+  }
+
+  /* Sheets sit one level up: in dark mode their rows get lighter, as iOS does. */
+  .dark .elevated {
+    --canvas: 28 28 30;
+    --card: 44 44 46;
+    --raised: 58 58 60;
+    --fill: 58 58 60;
   }
 
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-ice text-ink font-sans antialiased;
-    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    @apply bg-canvas font-sans text-body text-label antialiased;
     min-height: 100dvh;
   }
-  h1, h2, h3, h4 {
-    @apply font-display;
-  }
   ::selection {
-    background: rgb(var(--goal) / 0.2);
+    background: rgb(var(--tint) / 0.25);
   }
   :focus-visible {
-    outline: 2px solid rgb(var(--blueline));
+    outline: 3px solid rgb(var(--tint) / 0.6);
     outline-offset: 2px;
-  }
-  input, select, textarea {
-    font-feature-settings: 'tnum' 1;
   }
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
@@ -75,27 +89,56 @@
 }
 
 @layer components {
-  /* Numbers on the board: condensed, tabular, tight. */
+  /* Numbers you read at a glance: rounded, tabular. */
   .num {
-    @apply font-display tabular-nums;
-    font-feature-settings: 'tnum' 1, 'lnum' 1;
-    letter-spacing: 0;
+    font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  /* The small caps-style label used inside scoreboard units only. */
-  .board-label {
-    @apply font-display text-[11px] font-semibold uppercase tracking-board;
+  /* Translucent bar material (nav bar, tab bar, sidebar). Only on the
+     floating layer, never on content. */
+  .material-bar {
+    background: rgb(var(--bar) / 0.78);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
   }
-  /* A program-style heading rule: text, then a hairline to the edge. */
-  .rule-heading {
-    @apply flex items-center gap-3 font-display text-sm font-semibold uppercase tracking-board text-muted;
+  /* Hairline: a 0.5px separator on high-density screens. */
+  .hairline-b {
+    box-shadow: inset 0 -0.5px 0 rgb(var(--separator));
   }
-  .rule-heading::after {
-    content: '';
-    @apply h-px flex-1 bg-line;
+  .hairline-t {
+    box-shadow: inset 0 0.5px 0 rgb(var(--separator));
   }
   .scroll-thin {
     scrollbar-width: thin;
-    scrollbar-color: rgb(var(--line)) transparent;
+    scrollbar-color: rgb(var(--separator)) transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material-bar {
+    background: rgb(var(--bar));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --label2: 72 72 77;
+    --separator: 140 140 145;
+  }
+  .dark {
+    --label2: 200 200 206;
+    --separator: 110 110 115;
+  }
+  .material-bar {
+    background: rgb(var(--bar));
   }
 }
 

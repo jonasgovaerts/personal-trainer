@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, PlusCircle, Undo2 } from 'lucide-react'
 import { api } from '@shared/api'
-import { useScoreboard } from '@shared/AppShell'
 import { cn } from '@shared/cn'
 import { localDate } from '@shared/format'
-import { Button, Segmented, Spinner } from '@shared/ui'
+import { Button, Group, PageHeader, ProgressBar, Rings, Row, Segmented, Spinner, Stat } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { ExerciseDetail } from '../components/ExerciseSheet'
+import { anatomyLine, ExerciseThumb } from '../components/ExerciseTile'
+import { Stepper } from '../components/kit'
 import { VideoBlock } from '../components/VideoBlock'
 import { invalidate, paths, useErrorText, useLoad } from '../lib/data'
 import {
@@ -23,10 +24,12 @@ import {
   saveSession,
   type Cursor,
   type Mode,
+  type SessionExercise,
   type SessionState,
 } from '../lib/session'
 import type { SessionRouteState } from '../lib/start'
 import type { Exercise, Workout } from '../lib/types'
+import { useVocab } from '../lib/vocab'
 
 /** Pick the session to show: a reload of the same start, a new start, or a resume. */
 function initial(incoming: SessionState | undefined): SessionState | null {
@@ -100,7 +103,10 @@ function useWakeLock() {
   }, [])
 }
 
-const fmtKg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ''))
+const fmtKg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '').replace(/\.0$/, ''))
+
+/** Session exercises stored before images were carried along have no image_url. */
+const media = (e: SessionExercise) => ({ ...e, image_url: e.image_url ?? '' })
 
 /* --------------------------------------------------------------------- live */
 
@@ -114,6 +120,7 @@ function Live({
   onExit: (to: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const v = useVocab()
   const { toast, confirm } = useUI()
   const errorText = useErrorText()
   const now = useNow(250)
@@ -138,6 +145,9 @@ function Live({
   const next = allDone ? null : nextOpen(items, mode, cursor)
   const nextItem = next ? items[next.ex] : null
   const rounds = Math.max(...items.map((it) => it.sets.length))
+  const doneHere = item.sets.filter((x) => x.done).length
+  const prev = neighbour(items, mode, cursor, -1)
+  const skip = neighbour(items, mode, cursor, 1)
 
   // Buzz once when the rest runs out.
   useEffect(() => {
@@ -153,12 +163,6 @@ function Live({
   }, [restLeft, s.restUntil, update])
 
   useEffect(() => setHowTo(false), [item.exercise.id])
-
-  useScoreboard([
-    { label: t('session.board.set'), value: cursor.set + 1, of: `/ ${item.sets.length}` },
-    { label: t('session.board.time'), value: clock(elapsed) },
-    ...(resting ? [{ label: t('session.board.rest'), value: clock(restLeft), alarm: restLeft <= 5 }] : []),
-  ])
 
   /* ---- edits ---- */
 
@@ -263,258 +267,319 @@ function Live({
   /* ---- view ---- */
 
   const today = new Intl.DateTimeFormat(i18n.language === 'nl' ? 'nl-BE' : 'en-GB', {
-    weekday: 'short',
+    weekday: 'long',
     day: 'numeric',
-    month: 'short',
-  })
-    .format(new Date(s.startedAt))
-    .replace(/\./g, '')
+    month: 'long',
+  }).format(new Date(s.startedAt))
+
+  const counterLabel = mode === 'circuit' ? t('session.round') : t('session.set')
+  const counterOf = mode === 'circuit' ? rounds : item.sets.length
+  const video = item.exercise.source === 'hockey' && item.exercise.video_url
 
   return (
-    <div className="mx-auto max-w-3xl">
-      {/* The board. */}
-      <section className="-mx-4 -mt-5 bg-sb px-4 pb-5 pt-4 text-sb-ink sm:mx-0 sm:mt-0 sm:px-6" aria-label={t('session.board.label')}>
-        <div className="flex items-center justify-between gap-3 font-display text-[13px] font-semibold uppercase tracking-board text-sb-dim">
-          <span className="flex items-center gap-3">
-            <span>{t('app.coach')}</span>
-            <span>{today}</span>
-            <span className="flex items-center gap-1.5 text-sb-ink">
-              <span className="h-2 w-2 bg-goal" aria-hidden />
-              {t('session.live')}
-            </span>
-          </span>
-          <span className="num text-[15px] text-sb-ink">{clock(elapsed)}</span>
-        </div>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title={s.name}
+        kicker={today}
+        actions={
+          <Button variant="destructive" size="sm" onClick={endWithoutSaving}>
+            {t('session.end')}
+          </Button>
+        }
+      />
 
-        <div className="mt-3 flex items-baseline justify-between gap-3 border-b border-sb-ink/10 pb-2">
-          <p className="min-w-0 truncate font-display text-lg font-semibold uppercase tracking-board">{s.name}</p>
-          <p className="num shrink-0 text-lg font-bold">
-            <span className="text-sb-dim">{mode === 'circuit' ? t('session.round') : t('session.set')} </span>
-            {cursor.set + 1}
-            <span className="text-sb-dim"> / {mode === 'circuit' ? rounds : item.sets.length}</span>
-          </p>
-        </div>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start lg:gap-8">
+        <div className="space-y-5">
+          {/* Live metrics, like the top of the Workout app. */}
+          <div className="grid grid-cols-2 gap-3" aria-live="off">
+            <Stat label={t('session.elapsed')} value={clock(elapsed)} tone="orange" size="lg" />
+            <Stat
+              label={t('session.setsDone')}
+              value={doneSets}
+              unit={t('session.ofTotal', { total: totalSets })}
+              size="lg"
+              className="text-right [&>div]:justify-end"
+            />
+          </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.h1
-            key={`${cursor.ex}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.15 }}
-            className="mt-3 font-display text-[44px] font-bold uppercase leading-[0.88] [overflow-wrap:anywhere] sm:text-[68px]"
-          >
-            {item.exercise.name}
-          </motion.h1>
-        </AnimatePresence>
-        <p className="mt-2 font-display text-sm font-semibold uppercase tracking-board text-sb-dim">
-          {t('session.exerciseOf', { n: cursor.ex + 1, total: items.length })}
-          {entry.done && <span className="ml-3 text-good">✓ {t('session.logged')}</span>}
-        </p>
+          <AnimatePresence initial={false}>
+            {resting && (
+              <motion.section
+                key="rest"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
+                className="overflow-hidden"
+                aria-label={t('session.resting')}
+              >
+                <div className="rounded-2xl bg-card p-5" role="timer" aria-live="off">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-footnote font-semibold text-label2">{t('session.resting')}</p>
+                      <p className={cn('num text-[56px] font-bold leading-[60px]', restLeft <= 5 ? 'text-red' : 'text-label')}>
+                        {clock(restLeft)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                      <Button
+                        variant="gray"
+                        size="sm"
+                        onClick={() => update((p) => ({ ...p, restUntil: (p.restUntil ?? Date.now()) + 15000 }))}
+                      >
+                        {t('session.addRest')}
+                      </Button>
+                      <Button variant="tinted" size="sm" onClick={() => update((p) => ({ ...p, restUntil: null }))}>
+                        {t('session.skipRest')}
+                      </Button>
+                    </div>
+                  </div>
+                  <ProgressBar value={restLeft} goal={Math.max(1, item.rest, restLeft)} tone="gray" className="mt-4" />
+                </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
 
-        <div className="mt-5 grid grid-cols-3 divide-x divide-sb-ink/10 border-y border-sb-ink/10">
-          <BoardNumber
-            label={t('session.reps')}
-            value={entry.reps}
-            display={String(entry.reps).padStart(2, '0')}
-            onStep={(d) => setEntry({ reps: Math.max(0, entry.reps + d) })}
-            onType={(n) => setEntry({ reps: Math.max(0, Math.round(n)) })}
-            step={1}
-          />
-          <BoardNumber
-            label={t('session.kg')}
-            value={entry.weight}
-            display={fmtKg(entry.weight)}
-            onStep={(d) => setEntry({ weight: Math.max(0, Math.round((entry.weight + d) * 4) / 4) })}
-            onType={(n) => setEntry({ weight: Math.max(0, Math.round(n * 4) / 4) })}
-            step={2.5}
-            decimal
-          />
-          <BoardNumber
-            label={t('session.rest')}
-            value={item.rest}
-            display={clock(item.rest)}
-            onStep={(d) => setRest(Math.max(0, item.rest + d))}
-            step={15}
-          />
-        </div>
+          {/* The current exercise. */}
+          <section className="rounded-2xl bg-card p-5 sm:p-6" aria-labelledby="session-current">
+            <p className="text-footnote font-semibold text-label2">
+              {t('session.exerciseOf', { n: cursor.ex + 1, total: items.length })}
+            </p>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={cursor.ex}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.18 }}
+              >
+                <h2 id="session-current" className="mt-1 text-title1 font-bold [overflow-wrap:anywhere] sm:text-large-title">
+                  {item.exercise.name}
+                </h2>
+                <p className="mt-0.5 text-subhead text-label2">{anatomyLine(item.exercise, v)}</p>
+              </motion.div>
+            </AnimatePresence>
 
-        {resting && (
-          <div className="mt-4 border border-sb-ink/15 p-3" role="timer" aria-live="off">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="board-label text-sb-dim">{t('session.resting')}</p>
-                <p className={cn('num text-[44px] font-bold leading-none', restLeft <= 5 ? 'text-goal' : 'text-sb-ink')}>
-                  {clock(restLeft)}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <BoardButton onClick={() => update((p) => ({ ...p, restUntil: (p.restUntil ?? Date.now()) + 15000 }))}>
-                  +15s
-                </BoardButton>
-                <BoardButton onClick={() => update((p) => ({ ...p, restUntil: null }))}>{t('session.skipRest')}</BoardButton>
-              </div>
+            <div className="mt-6 flex flex-col items-center">
+              <Rings
+                size={188}
+                stroke={18}
+                rings={[{ value: doneHere, goal: item.sets.length, tone: 'orange' }]}
+                label={t('session.ringLabel', { done: doneHere, total: item.sets.length })}
+              >
+                <span className="text-footnote font-semibold text-label2">{counterLabel}</span>
+                <span className="num text-[56px] font-bold leading-[56px]">{cursor.set + 1}</span>
+                <span className="num text-subhead font-semibold text-label2">{t('session.ofTotal', { total: counterOf })}</span>
+              </Rings>
+              <p
+                className={cn(
+                  'mt-3 flex h-5 items-center gap-1 text-subhead font-semibold text-orange transition-opacity',
+                  entry.done ? 'opacity-100' : 'opacity-0',
+                )}
+                aria-hidden={!entry.done}
+              >
+                <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
+                {t('session.logged')}
+              </p>
             </div>
-            <div className="mt-3 h-1 bg-sb-ink/10">
-              <div
-                className="h-full bg-sb-ink transition-[width] duration-200 ease-linear"
-                style={{ width: `${Math.min(100, (restLeft / Math.max(1, item.rest)) * 100)}%` }}
+
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <Metric label={t('session.reps')}>
+                <Stepper
+                  size="lg"
+                  label={t('session.reps')}
+                  value={entry.reps}
+                  onChange={(n) => setEntry({ reps: n })}
+                />
+              </Metric>
+              <Metric label={t('session.kg')}>
+                <Stepper
+                  size="lg"
+                  decimal
+                  step={2.5}
+                  label={t('session.kg')}
+                  value={entry.weight}
+                  display={fmtKg}
+                  onChange={(n) => setEntry({ weight: n })}
+                />
+              </Metric>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-separator pt-4">
+              <span className="text-subhead text-label2">{t('session.restAfter')}</span>
+              <Stepper
+                label={t('session.rest')}
+                value={item.rest}
+                step={15}
+                max={600}
+                display={clock}
+                typeable={false}
+                onChange={setRest}
+                className="[&>span]:min-w-14"
               />
             </div>
-          </div>
-        )}
 
-        <div className="mt-4">
-          {allDone ? (
-            <Button variant="goal" size="lg" className="h-16 w-full text-2xl" onClick={finish} loading={saving}>
-              {t('session.finish')}
-            </Button>
-          ) : entry.done ? (
-            <div className="flex gap-2">
-              <BoardButton onClick={undoSet} className="h-16 px-4">
-                <Undo2 className="h-4 w-4" aria-hidden />
-                {t('session.undo')}
-              </BoardButton>
-              <Button variant="goal" size="lg" className="h-16 flex-1 text-2xl" onClick={() => go(next)} disabled={!next}>
-                {t('session.toNext')}
+            <div className="mt-5">
+              {allDone ? (
+                <Button size="lg" block className="h-14 text-headline" onClick={finish} loading={saving}>
+                  {t('session.finish')}
+                </Button>
+              ) : entry.done ? (
+                <div className="flex gap-3">
+                  <Button variant="gray" size="lg" className="h-14" icon={<Undo2 />} onClick={undoSet}>
+                    {t('session.undo')}
+                  </Button>
+                  <Button size="lg" className="h-14 flex-1 text-headline" onClick={() => go(next)} disabled={!next}>
+                    {t('session.toNext')}
+                  </Button>
+                </div>
+              ) : (
+                <Button size="lg" block className="h-14 text-headline" onClick={logSet}>
+                  {t('session.logSet')}
+                </Button>
+              )}
+            </div>
+
+            <div className="mt-2 flex items-center justify-between">
+              <Button variant="plain" size="sm" icon={<ChevronLeft />} disabled={!prev} onClick={() => go(prev)}>
+                {t('session.prev')}
+              </Button>
+              <Button variant="plain" size="sm" disabled={!skip} onClick={() => go(skip)}>
+                {t('session.skip')}
+                <ChevronRight aria-hidden />
               </Button>
             </div>
-          ) : (
-            <Button variant="goal" size="lg" className="h-16 w-full text-2xl" onClick={logSet}>
-              {t('session.logSet')}
+          </section>
+
+          {next && nextItem && !(next.ex === cursor.ex) && (
+            <Group header={t('session.next')}>
+              <Row
+                icon={<ExerciseThumb exercise={media(nextItem.exercise)} size={44} />}
+                title={nextItem.exercise.name}
+                subtitle={t('session.nextLine', {
+                  n: next.set + 1,
+                  total: nextItem.sets.length,
+                  reps: nextItem.sets[next.set].reps,
+                  kg: fmtKg(nextItem.sets[next.set].weight),
+                })}
+                className="after:left-[72px]"
+              />
+            </Group>
+          )}
+
+          <Group footer={mode === 'circuit' ? t('session.circuitHint') : t('session.standardHint')}>
+            <Row
+              title={t('session.mode')}
+              accessory={
+                <Segmented
+                  size="sm"
+                  label={t('session.mode')}
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: 'standard', label: t('session.standard') },
+                    { value: 'circuit', label: t('session.circuit') },
+                  ]}
+                />
+              }
+            />
+          </Group>
+        </div>
+
+        <div className="mt-5 space-y-5 lg:mt-0">
+          {video && (
+            <VideoBlock key={item.exercise.id} url={item.exercise.video_url} title={item.exercise.name} poster={item.exercise.image_url} />
+          )}
+
+          <Group header={t('session.sets')}>
+            {item.sets.map((st, j) => {
+              const here = j === cursor.set
+              return (
+                <Row
+                  key={j}
+                  icon={<SetBadge n={j + 1} done={st.done} here={here} />}
+                  title={<span className={cn('text-label', here && 'font-semibold')}>{t('session.setN', { n: j + 1 })}</span>}
+                  value={
+                    <span className="num">
+                      {t('session.setValue', { reps: st.reps, kg: fmtKg(st.weight) })}
+                    </span>
+                  }
+                  onClick={() => go({ ex: cursor.ex, set: j })}
+                  className={cn(here && 'bg-fill/60')}
+                />
+              )
+            })}
+            {mode === 'standard' && (
+              <Row icon={<PlusCircle className="h-[22px] w-[22px] text-tint" aria-hidden />} title={t('session.addSet')} onClick={addSet} />
+            )}
+          </Group>
+
+          <Group header={t('session.order')}>
+            {items.map((it, i) => {
+              const d = it.sets.filter((x) => x.done).length
+              const complete = d === it.sets.length
+              return (
+                <Row
+                  key={i}
+                  icon={<ExerciseThumb exercise={media(it.exercise)} size={44} />}
+                  title={<span className={cn('text-label', i === cursor.ex && 'font-semibold')}>{it.exercise.name}</span>}
+                  subtitle={anatomyLine(it.exercise, v)}
+                  value={
+                    <span className={cn('num inline-flex items-center gap-1', complete && 'font-semibold text-orange')}>
+                      {complete && <Check className="h-4 w-4" strokeWidth={3} aria-hidden />}
+                      {t('session.doneOf', { done: d, total: it.sets.length })}
+                    </span>
+                  }
+                  onClick={() => go({ ex: i, set: Math.max(0, it.sets.findIndex((x) => !x.done)) })}
+                  className={cn('after:left-[72px]', i === cursor.ex && 'bg-fill/60')}
+                />
+              )
+            })}
+          </Group>
+
+          <Group>
+            <Row
+              title={<span className="text-label">{howTo ? t('session.hideHowTo') : t('session.showHowTo')}</span>}
+              accessory={
+                <ChevronDown className={cn('h-5 w-5 text-label3 transition-transform duration-200', howTo && 'rotate-180')} aria-hidden />
+              }
+              onClick={() => setHowTo((o) => !o)}
+            />
+          </Group>
+          {howTo && <HowTo id={item.exercise.id} />}
+
+          {!allDone && (
+            <Button variant="gray" size="lg" block onClick={finish} loading={saving}>
+              {t('session.finishNow')}
             </Button>
           )}
         </div>
-
-        {next && nextItem && (
-          <p className="mt-3 flex items-baseline gap-2 text-sm text-sb-dim">
-            <span className="font-display font-semibold uppercase tracking-board">{t('session.next')} ▸</span>
-            <span className="min-w-0 flex-1 truncate font-display text-base font-semibold uppercase text-sb-ink">
-              {nextItem.exercise.name}
-            </span>
-            <span className="num shrink-0">
-              <span className="mr-3">{t('session.setShort', { n: next.set + 1, total: nextItem.sets.length })}</span>
-              {nextItem.sets[next.set].reps}×{fmtKg(nextItem.sets[next.set].weight)} kg
-            </span>
-          </p>
-        )}
-      </section>
-
-      {/* Below the board: steps, sets, mode, how-to. */}
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" icon={<ChevronLeft className="h-4 w-4" />} disabled={!neighbour(items, mode, cursor, -1)} onClick={() => go(neighbour(items, mode, cursor, -1))}>
-          {t('session.prev')}
-        </Button>
-        <Segmented
-          size="sm"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'standard', label: t('session.standard') },
-            { value: 'circuit', label: t('session.circuit') },
-          ]}
-        />
-        <Button variant="ghost" size="sm" disabled={!neighbour(items, mode, cursor, 1)} onClick={() => go(neighbour(items, mode, cursor, 1))}>
-          {t('session.skip')}
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </Button>
-      </div>
-      <p className="mt-1 text-center text-xs text-muted">{mode === 'circuit' ? t('session.circuitHint') : t('session.standardHint')}</p>
-
-      <section className="mt-6">
-        <h2 className="rule-heading mb-3">{t('session.sets')}</h2>
-        <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {item.sets.map((st, j) => {
-            const here = j === cursor.set
-            return (
-              <li key={j}>
-                <motion.button
-                  type="button"
-                  onClick={() => go({ ex: cursor.ex, set: j })}
-                  animate={st.done ? { scale: [1, 1.04, 1] } : { scale: 1 }}
-                  transition={{ duration: 0.25 }}
-                  aria-current={here ? 'step' : undefined}
-                  className={cn(
-                    'flex h-14 w-full items-center gap-2 border px-3 text-left transition-colors',
-                    here ? 'border-ink border-b-[3px] border-b-goal' : 'border-line hover:border-ink/50',
-                    st.done ? 'bg-ink text-ice' : 'bg-board',
-                  )}
-                >
-                  <span className={cn('num text-2xl font-bold', st.done ? 'text-ice' : 'text-muted')}>{j + 1}</span>
-                  <span className="num min-w-0 flex-1 truncate text-[17px] font-semibold">
-                    {st.reps}×{fmtKg(st.weight)}
-                    <span className={cn('text-xs', st.done ? 'text-ice/70' : 'text-muted')}> kg</span>
-                  </span>
-                  {st.done && <Check className="h-4 w-4 shrink-0 text-good" aria-label={t('session.logged')} />}
-                </motion.button>
-              </li>
-            )
-          })}
-          {mode === 'standard' && (
-            <li>
-              <button
-                type="button"
-                onClick={addSet}
-                className="flex h-14 w-full items-center justify-center gap-1.5 border border-dashed border-line font-display text-[15px] font-semibold uppercase tracking-board text-muted hover:border-ink/50 hover:text-ink"
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {t('session.addSet')}
-              </button>
-            </li>
-          )}
-        </ol>
-      </section>
-
-      <section className="mt-6">
-        <h2 className="rule-heading mb-3">{t('session.order')}</h2>
-        <ol className="divide-y divide-line border-y border-line">
-          {items.map((it, i) => {
-            const d = it.sets.filter((x) => x.done).length
-            return (
-              <li key={i}>
-                <button
-                  type="button"
-                  onClick={() => go({ ex: i, set: Math.max(0, it.sets.findIndex((x) => !x.done)) })}
-                  className={cn('flex w-full items-center gap-3 py-2 text-left hover:bg-board', i === cursor.ex && 'bg-board')}
-                >
-                  <span className={cn('num w-7 text-right text-xl font-bold', i === cursor.ex ? 'text-ink' : 'text-muted')}>{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-display text-[17px] font-semibold uppercase">{it.exercise.name}</span>
-                  <span className={cn('num pr-2 text-[15px]', d === it.sets.length ? 'text-good' : 'text-muted')}>
-                    {d}/{it.sets.length}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </section>
-
-      <section className="mt-6">
-        {item.exercise.source === 'hockey' && item.exercise.video_url && (
-          <VideoBlock key={item.exercise.id} url={item.exercise.video_url} title={item.exercise.name} className="mb-4" />
-        )}
-        <button
-          type="button"
-          aria-expanded={howTo}
-          onClick={() => setHowTo((o) => !o)}
-          className="rule-heading w-full hover:text-ink"
-        >
-          {howTo ? t('session.hideHowTo') : t('session.showHowTo')}
-        </button>
-        {howTo && <HowTo id={item.exercise.id} />}
-      </section>
-
-      <div className="mt-8 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-between">
-        <Button variant="ghost" onClick={endWithoutSaving} className="text-muted hover:text-goal">
-          {t('session.endWithoutSaving')}
-        </Button>
-        {!allDone && (
-          <Button variant="line" onClick={finish} loading={saving}>
-            {t('session.finishNow')}
-          </Button>
-        )}
       </div>
     </div>
+  )
+}
+
+function Metric({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className="text-footnote font-semibold text-label2">{label}</span>
+      {children}
+    </div>
+  )
+}
+
+/** Round set number: orange check when logged, tint ring for the current set. */
+function SetBadge({ n, done, here }: { n: number; done: boolean; here: boolean }) {
+  return (
+    <span
+      className={cn(
+        'num flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-subhead font-semibold',
+        done ? 'bg-orange text-white' : here ? 'bg-tint/15 text-tint ring-2 ring-inset ring-tint' : 'bg-fill text-label2',
+      )}
+      aria-hidden
+    >
+      {done ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
+    </span>
   )
 }
 
@@ -522,102 +587,7 @@ function HowTo({ id }: { id: number }) {
   const { t } = useTranslation()
   const { data, loading, error } = useLoad<Exercise>(paths.exercise(id))
   if (loading && !data) return <Spinner />
-  if (error || !data) return <p className="py-3 text-sm text-muted">{t('session.howToError')}</p>
+  if (error || !data) return <p className="px-4 text-footnote text-label2">{t('session.howToError')}</p>
   // The video already sits above; show the rest.
-  return (
-    <div className="pt-4">
-      <ExerciseDetail exercise={{ ...data, video_url: '' }} />
-    </div>
-  )
-}
-
-/* -------------------------------------------------------------- board bits */
-
-function BoardButton({ children, onClick, className }: { children: ReactNode; onClick: () => void; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-10 items-center justify-center gap-1.5 border border-sb-ink/25 px-3 font-display text-[15px] font-semibold uppercase tracking-board text-sb-ink hover:border-sb-ink',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-/** One big scoreboard number with − / + and, for reps and kg, tap-to-type. */
-function BoardNumber({
-  label,
-  value,
-  display,
-  onStep,
-  onType,
-  step,
-  decimal,
-}: {
-  label: string
-  value: number
-  display: string
-  onStep: (delta: number) => void
-  onType?: (n: number) => void
-  step: number
-  decimal?: boolean
-}) {
-  const { t } = useTranslation()
-  const [draft, setDraft] = useState<string | null>(null)
-
-  const commit = () => {
-    if (draft !== null && onType) {
-      const n = parseFloat(draft.replace(',', '.'))
-      if (Number.isFinite(n)) onType(n)
-    }
-    setDraft(null)
-  }
-
-  return (
-    <div className="flex flex-col items-center px-1 py-3">
-      <span className="board-label text-sb-dim">{label}</span>
-      {onType ? (
-        <input
-          type="text"
-          inputMode={decimal ? 'decimal' : 'numeric'}
-          aria-label={label}
-          value={draft ?? display}
-          onFocus={(e) => {
-            setDraft(String(value))
-            requestAnimationFrame(() => e.target.select())
-          }}
-          onChange={(e) => setDraft(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          className="num w-full bg-transparent text-center text-[52px] font-bold leading-none text-sb-ink focus:outline-none sm:text-[72px]"
-        />
-      ) : (
-        <span className="num text-[52px] font-bold leading-none sm:text-[72px]" aria-label={label}>
-          {display}
-        </span>
-      )}
-      <div className="mt-2 flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => onStep(-step)}
-          aria-label={t('session.less', { what: label, step })}
-          className="flex h-9 w-10 items-center justify-center border border-sb-ink/25 text-sb-ink hover:border-sb-ink"
-        >
-          <Minus className="h-4 w-4" aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={() => onStep(step)}
-          aria-label={t('session.more', { what: label, step })}
-          className="flex h-9 w-10 items-center justify-center border border-sb-ink/25 text-sb-ink hover:border-sb-ink"
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-    </div>
-  )
+  return <ExerciseDetail exercise={data} media={false} />
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Gauge, LineChart, MessageSquare, Ruler, SlidersHorizontal } from 'lucide-react'
+import { Heart, LineChart, MessageCircle, PersonStanding, Settings as SettingsIcon } from 'lucide-react'
 import { AppShell } from '@shared/AppShell'
 import { useSession } from '@shared/session'
 import { SetupWizard } from './components/SetupWizard'
@@ -23,11 +23,11 @@ export default function App() {
       <AppShell
         app="core"
         nav={[
-          { to: '/', label: t('nav.today'), icon: <Gauge />, end: true },
-          { to: '/body', label: t('nav.body'), icon: <Ruler /> },
+          { to: '/', label: t('nav.today'), icon: <Heart />, end: true },
+          { to: '/body', label: t('nav.body'), icon: <PersonStanding /> },
           { to: '/progress', label: t('nav.progress'), icon: <LineChart /> },
-          { to: '/ask', label: t('nav.ask'), icon: <MessageSquare /> },
-          { to: '/settings', label: t('nav.settings'), icon: <SlidersHorizontal /> },
+          { to: '/ask', label: t('nav.ask'), icon: <MessageCircle /> },
+          { to: '/settings', label: t('nav.settings'), icon: <SettingsIcon /> },
         ]}
       >
         <Routes>
@@ -39,7 +39,9 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
-      {needsSetup && <SetupWizard onDone={() => setForceSetup(false)} />}
+      {needsSetup && (
+        <SetupWizard onDone={() => setForceSetup(false)} onCancel={forceSetup && profileComplete(profile) ? () => setForceSetup(false) : undefined} />
+      )}
     </>
   )
 }

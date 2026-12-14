@@ -5,17 +5,30 @@ import { cn } from '@shared/cn'
 import { embedUrl, youtubeId } from '../lib/youtube'
 
 /**
- * A YouTube demo that loads nothing from YouTube until it is tapped. Renders
- * nothing when the stored URL doesn't hold a valid video id.
+ * A YouTube demo that only embeds the player once it is tapped. Before that it
+ * shows the stored poster image (when there is one). Renders nothing when the
+ * stored URL doesn't hold a valid video id.
  */
-export function VideoBlock({ url, title, className }: { url: string | undefined; title: string; className?: string }) {
+export function VideoBlock({
+  url,
+  title,
+  poster,
+  className,
+}: {
+  url: string | undefined
+  title: string
+  poster?: string
+  className?: string
+}) {
   const { t } = useTranslation()
   const [playing, setPlaying] = useState(false)
+  const [broken, setBroken] = useState(false)
   const id = youtubeId(url)
   if (!id) return null
+  const img = poster && /^https:\/\//.test(poster) && !broken ? poster : null
 
   return (
-    <div className={cn('relative aspect-video w-full overflow-hidden border border-line bg-sb', className)}>
+    <div className={cn('relative aspect-video w-full overflow-hidden rounded-xl bg-black', className)}>
       {playing ? (
         <iframe
           src={embedUrl(id)}
@@ -30,19 +43,24 @@ export function VideoBlock({ url, title, className }: { url: string | undefined;
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          className="group absolute inset-0 flex flex-col items-start justify-end gap-1 p-4 text-left text-sb-ink"
+          aria-label={t('video.watch')}
+          className="group absolute inset-0 flex items-center justify-center text-white"
         >
-          {/* Rink markings: centre line and faceoff circle. */}
-          <span className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 bg-goal/70" aria-hidden />
-          <span
-            className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blueline/70"
-            aria-hidden
-          />
-          <span className="relative flex h-12 w-12 items-center justify-center border-2 border-sb-ink bg-sb transition-colors group-hover:bg-goal group-hover:border-goal">
-            <Play className="h-5 w-5 fill-current" aria-hidden />
+          {img && (
+            <img
+              src={img}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setBroken(true)}
+              className="absolute inset-0 h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+            />
+          )}
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-black/45 backdrop-blur-md transition-transform group-hover:scale-105 group-active:scale-95">
+            <Play className="ml-1 h-7 w-7 fill-current" aria-hidden />
           </span>
-          <span className="relative font-display text-xl font-bold uppercase tracking-board">{t('video.watch')}</span>
-          <span className="relative text-xs text-sb-dim">{t('video.source')}</span>
+          <span className="absolute bottom-2.5 left-3 rounded-full bg-black/45 px-2.5 py-1 text-caption1 font-semibold backdrop-blur-md">
+            {t('video.source')}
+          </span>
         </button>
       )}
     </div>

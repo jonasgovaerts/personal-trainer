@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Lock } from 'lucide-react'
 import { api } from '@shared/api'
-import { cn } from '@shared/cn'
 import { fmtNum } from '@shared/format'
-import { Button, Empty, PageHeader, Rule, Spinner } from '@shared/ui'
+import { Button, Card, Empty, Group, PageHeader, ProgressBar, Row, Spinner, Toggle } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { invalidate, paths, useEquipment, useErrorText, useExercises, useMyEquipment } from '../lib/data'
 import type { Equipment, Exercise } from '../lib/types'
@@ -18,6 +16,10 @@ function available(e: Exercise, owned: Set<number>) {
   return e.source === 'custom' || eq.length === 0 || eq.some((q) => owned.has(q.id))
 }
 
+/**
+ * Settings-style gear list. Each switch saves straight away, as iOS settings
+ * do; saves run one after another so the last state always wins.
+ */
 export default function Gear() {
   const { t } = useTranslation()
   const v = useVocab()
@@ -27,7 +29,8 @@ export default function Gear() {
   const mine = useMyEquipment()
   const all = useExercises(true)
   const [owned, setOwned] = useState<Set<number> | null>(null)
-  const [saving, setSaving] = useState(false)
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const pending = useRef(0)
 
   const bodyweight = equipment.data?.find((e) => e.key === BODYWEIGHT)
   const savedSet = useMemo(() => {
@@ -36,12 +39,10 @@ export default function Gear() {
     return s
   }, [mine.data, bodyweight])
 
-  // Start from what the server has, and again after each save.
+  // Start from what the server has (not while our own saves are in flight).
   useEffect(() => {
-    if (mine.data) setOwned(new Set(savedSet))
+    if (mine.data && pending.current === 0) setOwned(new Set(savedSet))
   }, [savedSet, mine.data])
-
-  const dirty = !!owned && (owned.size !== savedSet.size || [...owned].some((id) => !savedSet.has(id)))
 
   const groups = useMemo(() => {
     const list = (equipment.data ?? []).filter((e) => e.key !== BODYWEIGHT)
@@ -67,44 +68,41 @@ export default function Gear() {
     [owned, all.data],
   )
 
-  const toggle = (id: number) =>
-    setOwned((prev) => {
-      if (!prev) return prev
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-
-  const save = async () => {
-    if (!owned) return
-    setSaving(true)
-    try {
-      await api.coach.put(paths.myEquipment, { equipment_ids: [...owned] })
-      invalidate(paths.myEquipment, '/api/exercises')
-      mine.reload()
-      toast(t('gear.saved'), 'success')
-    } catch (err) {
-      toast(errorText(err), 'error')
-    } finally {
-      setSaving(false)
-    }
+  const persist = (next: Set<number>, prev: Set<number>) => {
+    pending.current++
+    queue.current = queue.current
+      .then(() => api.coach.put(paths.myEquipment, { equipment_ids: [...next] }))
+      .then(
+        () => {
+          invalidate(paths.myEquipment, '/api/exercises')
+        },
+        (err) => {
+          toast(errorText(err, 'gear.saveError'), 'error')
+          setOwned(prev)
+        },
+      )
+      .finally(() => {
+        pending.current--
+        if (pending.current === 0) mine.reload()
+      })
   }
 
-  const loading = (equipment.loading && !equipment.data) || (mine.loading && !mine.data)
+  const toggle = (id: number, on: boolean) => {
+    if (!owned) return
+    const next = new Set(owned)
+    if (on) next.add(id)
+    else next.delete(id)
+    setOwned(next)
+    persist(next, owned)
+  }
+
+  const loading = (equipment.loading && !equipment.data) || (mine.loading && !mine.data && !owned)
   const failed = equipment.error || mine.error
+  const total = all.data?.length ?? 0
 
   return (
     <>
-      <PageHeader
-        title={t('gear.title')}
-        kicker={t('gear.kicker')}
-        actions={
-          <Button variant="goal" onClick={save} loading={saving} disabled={!dirty || saving}>
-            {t('gear.save')}
-          </Button>
-        }
-      />
+      <PageHeader title={t('gear.title')} />
 
       {loading ? (
         <Spinner />
@@ -113,7 +111,7 @@ export default function Gear() {
           title={t('gear.loadErrorTitle')}
           action={
             <Button
-              variant="line"
+              variant="tinted"
               onClick={() => {
                 equipment.reload()
                 mine.reload()
@@ -126,106 +124,41 @@ export default function Gear() {
           {t('gear.loadErrorBody')}
         </Empty>
       ) : (
-        <>
-          <div className="mb-6 flex items-baseline justify-between gap-3 border-b border-line pb-3">
-            <p className="text-[15px] text-muted">{t('gear.intro')}</p>
-            <p className="shrink-0 text-right" aria-live="polite">
-              <span className="num font-display text-3xl font-bold leading-none">
-                {unlocked === null ? '–' : fmtNum(unlocked)}
+        <div className="mx-auto max-w-2xl">
+          <Card title={t('gear.availableTitle')} tone="gray" className="mb-7">
+            <div className="flex items-baseline gap-1.5" aria-live="polite">
+              <span className="num text-title1 font-bold">{unlocked === null ? '–' : fmtNum(unlocked)}</span>
+              <span className="text-subhead font-semibold text-label2">
+                {total ? t('gear.ofTotal', { total: fmtNum(total) }) : ''}
               </span>
-              <span className="block text-xs uppercase tracking-board text-muted">
-                {t('gear.available', { count: unlocked ?? 0 })}
-              </span>
-            </p>
-          </div>
+            </div>
+            {unlocked !== null && total > 0 && <ProgressBar value={unlocked} goal={total} tone="gray" className="mt-3" />}
+          </Card>
 
           {bodyweight && (
-            <ul className="mb-6">
-              <GearRow
-                label={v.gear(bodyweight)}
-                count={perItem.get(bodyweight.id)}
-                checked
-                locked
-                hint={t('gear.alwaysOn')}
+            <Group footer={t('gear.footer')}>
+              <Row
+                title={v.gear(bodyweight)}
+                subtitle={t('gear.alwaysOn')}
+                accessory={<Toggle checked disabled onChange={() => undefined} label={v.gear(bodyweight)} />}
               />
-            </ul>
+            </Group>
           )}
 
-          <div className="space-y-6">
-            {groups.map((g) => (
-              <section key={g.key}>
-                <Rule>{t(`gear.group.${g.key}`)}</Rule>
-                <ul className="mt-2 grid gap-x-4 sm:grid-cols-2">
-                  {g.items.map((e) => (
-                    <GearRow
-                      key={e.id}
-                      label={v.gear(e)}
-                      count={perItem.get(e.id)}
-                      checked={owned.has(e.id)}
-                      onToggle={() => toggle(e.id)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-
-          {dirty && (
-            <div className="sticky bottom-20 mt-6 flex justify-end md:bottom-4">
-              <Button variant="goal" size="lg" onClick={save} loading={saving} className="shadow-lift">
-                {t('gear.save')}
-              </Button>
-            </div>
-          )}
-        </>
+          {groups.map((g) => (
+            <Group key={g.key} header={t(`gear.group.${g.key}`)}>
+              {g.items.map((e) => (
+                <Row
+                  key={e.id}
+                  title={v.gear(e)}
+                  subtitle={perItem.has(e.id) ? t('gear.exercises', { count: perItem.get(e.id), n: fmtNum(perItem.get(e.id) ?? 0) }) : undefined}
+                  accessory={<Toggle checked={owned.has(e.id)} onChange={(on) => toggle(e.id, on)} label={v.gear(e)} />}
+                />
+              ))}
+            </Group>
+          ))}
+        </div>
       )}
     </>
-  )
-}
-
-function GearRow({
-  label,
-  count,
-  checked,
-  locked,
-  hint,
-  onToggle,
-}: {
-  label: string
-  count?: number
-  checked: boolean
-  locked?: boolean
-  hint?: string
-  onToggle?: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <li className="border-b border-line">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        disabled={locked}
-        onClick={onToggle}
-        className="flex min-h-12 w-full items-center gap-3 py-2 text-left disabled:cursor-default"
-      >
-        <span
-          className={cn(
-            'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border transition-colors',
-            checked ? 'border-ink bg-ink text-ice' : 'border-line bg-board text-transparent',
-          )}
-          aria-hidden
-        >
-          {locked ? <Lock className="h-3.5 w-3.5" /> : <Check className="h-4 w-4" />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{label}</span>
-          {hint && <span className="block text-xs text-muted">{hint}</span>}
-        </span>
-        {count !== undefined && (
-          <span className="num shrink-0 text-sm text-muted">{t('gear.exercises', { count })}</span>
-        )}
-      </button>
-    </li>
   )
 }

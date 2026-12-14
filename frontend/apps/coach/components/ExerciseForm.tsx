@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import { api } from '@shared/api'
-import { cn } from '@shared/cn'
-import { Button, Field, Input, Select, Sheet, Textarea } from '@shared/ui'
+import { Button, FieldRow, Group, Row, Sheet } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { invalidate, paths, useEquipment, useErrorText } from '../lib/data'
 import type { Exercise } from '../lib/types'
@@ -31,6 +30,10 @@ const blank: FormState = {
   video_url: '',
   equipment_ids: [],
 }
+
+/** Borderless multi-line field that sits inside a Group. */
+const area =
+  'block w-full resize-none bg-transparent px-4 py-3 text-body text-label placeholder:text-label3 focus:outline-none'
 
 /** Create or edit a custom exercise. */
 export function ExerciseForm({
@@ -114,131 +117,129 @@ export function ExerciseForm({
       open={open}
       onClose={onClose}
       title={exercise ? t('form.editTitle') : t('form.newTitle')}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="goal" onClick={save} loading={saving} disabled={!canSave}>
-            {t('form.save')}
-          </Button>
-        </>
+      trailing={
+        <Button variant="plain" onClick={save} loading={saving} disabled={!canSave}>
+          {exercise ? t('common.save') : t('common.add')}
+        </Button>
       }
     >
       <form
-        className="space-y-4"
         onSubmit={(ev) => {
           ev.preventDefault()
           save()
         }}
       >
-        <Field label={t('form.name')}>
-          {(id) => (
-            <Input
-              id={id}
-              value={f.name}
-              onChange={(ev) => set('name', ev.target.value)}
-              placeholder={t('form.namePlaceholder')}
-              maxLength={150}
-              required
-            />
-          )}
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('form.bodyPart')}>
-            {(id) => (
-              <Select id={id} value={f.body_part} onChange={(ev) => set('body_part', ev.target.value)}>
+        <Group>
+          <FieldRow label={t('form.name')}>
+            {(id, cls) => (
+              <input
+                id={id}
+                className={cls}
+                value={f.name}
+                onChange={(ev) => set('name', ev.target.value)}
+                placeholder={t('form.namePlaceholder')}
+                maxLength={150}
+                required
+              />
+            )}
+          </FieldRow>
+          <FieldRow label={t('form.bodyPart')}>
+            {(id, cls) => (
+              <select id={id} className={cls} value={f.body_part} onChange={(ev) => set('body_part', ev.target.value)} dir="rtl">
                 <option value="">{t('form.choose')}</option>
                 {Object.keys(BODY_PARTS).map((k) => (
                   <option key={k} value={k}>
                     {v.bodyPart(k)}
                   </option>
                 ))}
-              </Select>
+              </select>
             )}
-          </Field>
-          <Field label={t('form.target')}>
-            {(id) => (
-              <Select id={id} value={f.target} onChange={(ev) => set('target', ev.target.value)}>
+          </FieldRow>
+          <FieldRow label={t('form.target')}>
+            {(id, cls) => (
+              <select id={id} className={cls} value={f.target} onChange={(ev) => set('target', ev.target.value)} dir="rtl">
                 <option value="">{t('form.choose')}</option>
                 {Object.keys(TARGETS).map((k) => (
                   <option key={k} value={k}>
                     {v.target(k)}
                   </option>
                 ))}
-              </Select>
+              </select>
             )}
-          </Field>
-        </div>
-        <Field label={t('form.description')}>
-          {(id) => (
-            <Textarea
-              id={id}
-              rows={3}
-              value={f.description}
-              onChange={(ev) => set('description', ev.target.value)}
-              placeholder={t('form.descriptionPlaceholder')}
-            />
-          )}
-        </Field>
-        <Field label={t('form.steps')} hint={t('form.stepsHint')}>
-          {(id) => <Textarea id={id} rows={4} value={f.steps} onChange={(ev) => set('steps', ev.target.value)} />}
-        </Field>
-        <Field label={t('form.benefit')}>
-          {(id) => (
-            <Input
-              id={id}
-              value={f.hockey_benefit}
-              onChange={(ev) => set('hockey_benefit', ev.target.value)}
-              placeholder={t('form.benefitPlaceholder')}
-            />
-          )}
-        </Field>
-        <Field label={t('form.video')} hint={badVideo ? <span className="text-goal">{t('form.videoInvalid')}</span> : t('form.videoHint')}>
-          {(id) => (
-            <Input
-              id={id}
-              type="url"
-              inputMode="url"
-              value={f.video_url}
-              onChange={(ev) => set('video_url', ev.target.value)}
-              placeholder="https://www.youtube.com/watch?v=…"
-              aria-invalid={badVideo}
-            />
-          )}
-        </Field>
-        <fieldset>
-          <legend className="mb-1.5 text-[13px] font-medium text-muted">{t('form.gear')}</legend>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {equipment.map((q) => {
-              const on = f.equipment_ids.includes(q.id)
-              return (
-                <button
-                  key={q.id}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  onClick={() => toggle(q.id)}
-                  className={cn(
-                    'flex h-10 items-center gap-2.5 border px-3 text-left text-sm transition-colors',
-                    on ? 'border-ink bg-ink text-ice' : 'border-line hover:border-ink/50',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex h-4 w-4 shrink-0 items-center justify-center border',
-                      on ? 'border-ice' : 'border-muted',
-                    )}
-                  >
-                    {on && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}
-                  </span>
-                  {v.gear(q)}
-                </button>
-              )
-            })}
-          </div>
-          <p className="mt-1.5 text-xs text-muted">{t('form.gearHint')}</p>
-        </fieldset>
+          </FieldRow>
+        </Group>
+
+        <Group header={t('form.description')}>
+          <textarea
+            aria-label={t('form.description')}
+            rows={3}
+            className={area}
+            value={f.description}
+            onChange={(ev) => set('description', ev.target.value)}
+            placeholder={t('form.descriptionPlaceholder')}
+          />
+        </Group>
+
+        <Group header={t('form.steps')} footer={t('form.stepsHint')}>
+          <textarea
+            aria-label={t('form.steps')}
+            rows={4}
+            className={area}
+            value={f.steps}
+            onChange={(ev) => set('steps', ev.target.value)}
+          />
+        </Group>
+
+        <Group header={t('form.benefit')}>
+          <textarea
+            aria-label={t('form.benefit')}
+            rows={2}
+            className={area}
+            value={f.hockey_benefit}
+            onChange={(ev) => set('hockey_benefit', ev.target.value)}
+            placeholder={t('form.benefitPlaceholder')}
+          />
+        </Group>
+
+        <Group
+          footer={badVideo ? <span className="text-red">{t('form.videoInvalid')}</span> : t('form.videoHint')}
+        >
+          <FieldRow label={t('form.video')}>
+            {(id, cls) => (
+              <input
+                id={id}
+                className={cls}
+                type="url"
+                inputMode="url"
+                value={f.video_url}
+                onChange={(ev) => set('video_url', ev.target.value)}
+                placeholder="youtube.com/watch?v=…"
+                aria-invalid={badVideo}
+              />
+            )}
+          </FieldRow>
+        </Group>
+
+        <Group header={t('form.gear')} footer={t('form.gearHint')}>
+          {equipment.map((q) => {
+            const on = f.equipment_ids.includes(q.id)
+            return (
+              <Row
+                key={q.id}
+                title={<span className="text-label">{v.gear(q)}</span>}
+                onClick={() => toggle(q.id)}
+                chevron={false}
+                accessory={
+                  <Check
+                    className={on ? 'h-5 w-5 text-tint' : 'h-5 w-5 text-transparent'}
+                    strokeWidth={2.75}
+                    aria-label={on ? t('form.selected') : undefined}
+                  />
+                }
+              />
+            )
+          })}
+        </Group>
       </form>
     </Sheet>
   )

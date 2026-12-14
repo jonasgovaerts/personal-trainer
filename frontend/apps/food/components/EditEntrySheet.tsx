@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Field, Input, Segmented, Select, Sheet } from '@shared/ui'
+import { Button, FieldRow, Group, Row, Segmented, Sheet } from '@shared/ui'
 import { num, r1, unitOf } from '../lib/calc'
 import { MEALS, type Entry, type EntryInput, type FoodKind, type MealName } from '../lib/types'
 
@@ -10,33 +10,63 @@ const str = (n: number) => (n ? String(r1(n)) : '')
 
 /**
  * Fix a logged entry. Changing the portion scales every value from the
- * original entry, so "I had 150 g, not 100 g" is one edit.
+ * original entry, so "I had 150 g, not 100 g" is one edit. Delete lives at
+ * the bottom, as in Contacts and Calendar.
  */
 export function EditEntrySheet({
   entry,
   onClose,
   onSave,
+  onDelete,
 }: {
   entry: Entry | null
   onClose: () => void
   onSave: (id: number, body: EntryInput) => Promise<void>
+  onDelete: (e: Entry) => void
 }) {
   const { t } = useTranslation()
+  const formId = useId()
+  const [state, setState] = useState<{ busy: boolean; valid: boolean }>({ busy: false, valid: true })
   return (
-    <Sheet open={!!entry} onClose={onClose} title={t('food.edit.title')}>
-      {entry && <EditForm key={entry.id} entry={entry} onClose={onClose} onSave={onSave} />}
+    <Sheet
+      open={!!entry}
+      onClose={onClose}
+      title={t('food.edit.title')}
+      trailing={
+        <Button type="submit" form={formId} variant="plain" loading={state.busy} disabled={!state.valid}>
+          {t('common.save')}
+        </Button>
+      }
+    >
+      {entry && (
+        <EditForm
+          key={entry.id}
+          id={formId}
+          entry={entry}
+          onClose={onClose}
+          onSave={onSave}
+          onDelete={() => onDelete(entry)}
+          onState={setState}
+        />
+      )}
     </Sheet>
   )
 }
 
 function EditForm({
+  id,
   entry,
   onClose,
   onSave,
+  onDelete,
+  onState,
 }: {
+  id: string
   entry: Entry
   onClose: () => void
   onSave: (id: number, body: EntryInput) => Promise<void>
+  onDelete: () => void
+  onState: (s: { busy: boolean; valid: boolean }) => void
 }) {
   const { t } = useTranslation()
   const [type, setType] = useState<FoodKind>(entry.type)
@@ -50,9 +80,15 @@ function EditForm({
     fiber: str(entry.fiber),
     portion: str(entry.portion_grams),
   })
-  const [busy, setBusy] = useState(false)
 
-  const set = (k: keyof Fields) => (e: ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const valid = f.name.trim() !== '' && f.calories.trim() !== ''
+  useEffect(() => onState({ busy: false, valid }), [])
+  const update = (next: Fields) => {
+    setF(next)
+    onState({ busy: false, valid: next.name.trim() !== '' && next.calories.trim() !== '' })
+  }
+
+  const set = (k: keyof Fields) => (e: ChangeEvent<HTMLInputElement>) => update({ ...f, [k]: e.target.value })
 
   const setPortion = (e: ChangeEvent<HTMLInputElement>) => {
     const portion = e.target.value
@@ -60,7 +96,7 @@ function EditForm({
     const now = num(portion)
     if (was > 0 && now > 0) {
       const k = now / was
-      setF({
+      update({
         ...f,
         portion,
         calories: String(Math.round(entry.calories * k)),
@@ -70,15 +106,13 @@ function EditForm({
         fiber: str(entry.fiber * k),
       })
     } else {
-      setF({ ...f, portion })
+      update({ ...f, portion })
     }
   }
 
-  const valid = f.name.trim() !== '' && f.calories.trim() !== ''
-
   const submit = async () => {
     if (!valid) return
-    setBusy(true)
+    onState({ busy: true, valid })
     try {
       await onSave(entry.id, {
         barcode: entry.barcode,
@@ -93,42 +127,49 @@ function EditForm({
         meal,
         timestamp: entry.timestamp,
       })
+      onState({ busy: false, valid })
       onClose()
     } catch {
       // onSave already told the user; keep the form open.
-    } finally {
-      setBusy(false)
+      onState({ busy: false, valid })
     }
   }
 
+  const numberRow = (k: keyof Fields, label: string, unit: string) => (
+    <FieldRow label={label} unit={unit}>
+      {(fid, cls) => <input id={fid} inputMode="decimal" value={f[k]} onChange={set(k)} placeholder="0" className={`num ${cls}`} />}
+    </FieldRow>
+  )
+
   return (
     <form
-      className="space-y-5"
+      id={id}
       onSubmit={(e) => {
         e.preventDefault()
         submit()
       }}
     >
-      <Field label={t('food.field.name')}>
-        {(id) => <Input id={id} value={f.name} onChange={set('name')} required />}
-      </Field>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={t('food.field.meal')}>
-          {(id) => (
-            <Select id={id} value={meal} onChange={(e) => setMeal(e.target.value as MealName)}>
+      <Group>
+        <FieldRow label={t('food.field.name')}>
+          {(fid, cls) => <input id={fid} value={f.name} onChange={set('name')} required className={cls} />}
+        </FieldRow>
+        <FieldRow label={t('food.field.meal')}>
+          {(fid, cls) => (
+            <select id={fid} value={meal} onChange={(e) => setMeal(e.target.value as MealName)} className={`${cls} cursor-pointer`}>
               {MEALS.map((m) => (
                 <option key={m} value={m}>
                   {t(`food.meal.${m}`)}
                 </option>
               ))}
-            </Select>
+            </select>
           )}
-        </Field>
-        <Field label={t('food.field.kind')}>
-          {() => (
+        </FieldRow>
+        <Row
+          title={t('food.field.kind')}
+          accessory={
             <Segmented
-              className="h-11 w-full [&>button]:h-full [&>button]:flex-1"
+              size="sm"
+              label={t('food.field.kind')}
               value={type}
               onChange={setType}
               options={[
@@ -136,40 +177,27 @@ function EditForm({
                 { value: 'drink', label: t('food.kind.drink') },
               ]}
             />
-          )}
-        </Field>
-      </div>
+          }
+        />
+      </Group>
 
-      <Field label={t('food.field.portion')} unit={unitOf(type)} hint={entry.portion_grams > 0 ? t('food.edit.scaleHint') : undefined}>
-        {(id) => <Input id={id} inputMode="decimal" value={f.portion} onChange={setPortion} className="num w-40" />}
-      </Field>
+      <Group footer={entry.portion_grams > 0 ? t('food.edit.scaleHint') : undefined}>
+        <FieldRow label={t('food.field.portion')} unit={unitOf(type)}>
+          {(fid, cls) => <input id={fid} inputMode="decimal" value={f.portion} onChange={setPortion} placeholder="0" className={`num ${cls}`} />}
+        </FieldRow>
+      </Group>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Field label={t('macro.calories')} unit={t('unit.kcal')} className="col-span-2 sm:col-span-1">
-          {(id) => <Input id={id} inputMode="decimal" value={f.calories} onChange={set('calories')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.protein')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.protein} onChange={set('protein')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.carbs')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.carbs} onChange={set('carbs')} placeholder="0" />}
-        </Field>
-        <Field label={t('macro.fat')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.fat} onChange={set('fat')} placeholder="0" />}
-        </Field>
-        <Field label={t('food.macro.fiber')} unit="g">
-          {(id) => <Input id={id} inputMode="decimal" value={f.fiber} onChange={set('fiber')} placeholder="0" />}
-        </Field>
-      </div>
+      <Group header={t('food.edit.nutrition')}>
+        {numberRow('calories', t('macro.calories'), t('unit.kcal'))}
+        {numberRow('protein', t('macro.protein'), t('unit.g'))}
+        {numberRow('carbs', t('macro.carbs'), t('unit.g'))}
+        {numberRow('fat', t('macro.fat'), t('unit.g'))}
+        {numberRow('fiber', t('food.macro.fiber'), t('unit.g'))}
+      </Group>
 
-      <div className="flex justify-end gap-2 border-t border-line pt-4">
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" variant="primary" loading={busy} disabled={!valid}>
-          {t('food.edit.save')}
-        </Button>
-      </div>
+      <Group className="mb-0">
+        <Row title={t('food.edit.delete')} destructive center onClick={onDelete} />
+      </Group>
     </form>
   )
 }

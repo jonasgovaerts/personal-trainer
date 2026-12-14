@@ -1,25 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Reorder, useDragControls } from 'framer-motion'
-import { GripVertical, Plus, Trash2 } from 'lucide-react'
+import { Menu, MinusCircle, Play, PlusCircle } from 'lucide-react'
 import { api } from '@shared/api'
 import { cn } from '@shared/cn'
-import { Button, Empty, Field, IconButton, Input, PageHeader, Panel, Sheet, Spinner } from '@shared/ui'
+import { Button, Empty, FieldRow, Group, PageHeader, Row, SectionTitle, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
-import { anatomyLine } from '../components/ExerciseTile'
+import { anatomyLine, ExerciseThumb } from '../components/ExerciseTile'
+import { FilterBar, ScopeSwitch } from '../components/Filters'
+import { Stepper } from '../components/kit'
 import { invalidate, paths, useErrorText, useExercises, useRoutines } from '../lib/data'
 import { emptyFilter, useFilteredExercises, type ExerciseFilter } from '../lib/filter'
-import { parseRest } from '../lib/session'
+import { parseReps, parseRest } from '../lib/session'
+import { useStartSession } from '../lib/start'
 import type { Exercise, Routine } from '../lib/types'
 import { useVocab } from '../lib/vocab'
-import { FilterBar } from './Library'
-
-type Picked = Pick<Exercise, 'id' | 'name' | 'body_part' | 'target' | 'source'>
 
 interface Item {
   key: string
-  exercise: Picked
+  exercise: Exercise
   sets: number
   reps: string
   rest: string
@@ -41,6 +41,10 @@ function fromRoutine(r: Routine): Item[] {
     }))
 }
 
+/** Inset separator for hand-built rows, matching the kit's Row. */
+const separator =
+  'after:absolute after:bottom-0 after:right-0 after:h-px after:origin-bottom after:scale-y-50 after:bg-separator last:after:hidden'
+
 export default function Builder() {
   const { id } = useParams<{ id?: string }>()
   const routineId = id && /^\d+$/.test(id) ? Number(id) : null
@@ -51,7 +55,15 @@ export default function Builder() {
   if (routineId !== null) {
     if (routines.loading && !routines.data) return <Spinner />
     const r = routines.data?.find((x) => x.id === routineId)
-    if (!r) return routines.error ? <p className="text-sm text-muted">{t('common.error')}</p> : <NotFound />
+    if (!r)
+      return routines.error ? (
+        <>
+          <PageHeader title={t('builder.editTitle')} />
+          <Empty title={t('common.error')} />
+        </>
+      ) : (
+        <NotFound />
+      )
     return <Editor key={r.id} routine={r} />
   }
   return <Editor key="new" />
@@ -59,15 +71,16 @@ export default function Builder() {
 
 function NotFound() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   return (
     <>
       <PageHeader title={t('builder.editTitle')} />
       <Empty
         title={t('builder.notFoundTitle')}
         action={
-          <Link to="/" className="font-display text-[15px] font-semibold uppercase tracking-board text-blueline hover:underline">
+          <Button variant="tinted" onClick={() => navigate('/')}>
             {t('builder.backToPlans')}
-          </Link>
+          </Button>
         }
       >
         {t('builder.notFoundBody')}
@@ -81,6 +94,7 @@ function Editor({ routine }: { routine?: Routine }) {
   const navigate = useNavigate()
   const { toast, confirm } = useUI()
   const errorText = useErrorText()
+  const start = useStartSession()
   const [name, setName] = useState(routine?.name ?? '')
   const [items, setItems] = useState<Item[]>(() => (routine ? fromRoutine(routine) : []))
   const [saving, setSaving] = useState(false)
@@ -98,16 +112,7 @@ function Editor({ routine }: { routine?: Routine }) {
   const minutes = Math.round(items.reduce((n, it) => n + (it.sets || 0) * (40 + parseRest(it.rest)), 0) / 60)
 
   const add = (e: Exercise) =>
-    setItems((prev) => [
-      ...prev,
-      {
-        key: itemKey(),
-        exercise: { id: e.id, name: e.name, body_part: e.body_part, target: e.target, source: e.source },
-        sets: 3,
-        reps: '8-10',
-        rest: '90s',
-      },
-    ])
+    setItems((prev) => [...prev, { key: itemKey(), exercise: e, sets: 3, reps: '8-10', rest: '90s' }])
 
   const update = (key: string, patch: Partial<Item>) =>
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)))
@@ -156,6 +161,17 @@ function Editor({ routine }: { routine?: Routine }) {
     }
   }
 
+  const startWorkout = () => {
+    if (items.length === 0) {
+      toast(t('builder.itemsRequired'), 'error')
+      return
+    }
+    start(
+      name.trim() || t('history.untitled'),
+      items.map((it) => ({ exercise: it.exercise, sets: Math.max(1, it.sets || 1), reps: parseReps(it.reps), weight: 0, rest: it.rest })),
+    )
+  }
+
   const remove = () =>
     routine &&
     confirm(
@@ -178,96 +194,115 @@ function Editor({ routine }: { routine?: Routine }) {
       <PageHeader
         title={routine ? t('builder.editTitle') : t('builder.newTitle')}
         actions={
-          <>
-            {routine && (
-              <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={remove}>
-                {t('common.delete')}
-              </Button>
-            )}
-            <Button variant="goal" onClick={save} loading={saving}>
-              {t('builder.save')}
-            </Button>
-          </>
+          <Button variant="plain" onClick={save} loading={saving} className="font-semibold">
+            {t('common.save')}
+          </Button>
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
-          <Field label={t('builder.name')}>
-            {(fid) => (
-              <Input
-                id={fid}
-                ref={nameRef}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('builder.namePlaceholder')}
-                maxLength={100}
-                className="h-14 font-display text-[26px] font-bold uppercase placeholder:normal-case placeholder:font-sans placeholder:text-base placeholder:font-normal"
-              />
-            )}
-          </Field>
+          <Group>
+            <FieldRow label={t('builder.name')}>
+              {(fid, cls) => (
+                <input
+                  id={fid}
+                  ref={nameRef}
+                  className={cls}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t('builder.namePlaceholder')}
+                  maxLength={100}
+                />
+              )}
+            </FieldRow>
+          </Group>
 
-          <div className="mb-3 mt-6 flex items-baseline justify-between gap-3 border-b-2 border-ink pb-2">
-            <h2 className="font-display text-xl font-bold uppercase">{t('builder.order')}</h2>
+          <SectionTitle
+            action={
+              items.length > 0 && (
+                <span className="text-footnote text-label2">{t('builder.summary', { count: items.length, sets: totalSets, minutes })}</span>
+              )
+            }
+          >
+            {t('builder.order')}
+          </SectionTitle>
+
+          <div className="mb-2 overflow-hidden rounded-lg bg-card">
             {items.length > 0 && (
-              <p className="num text-[15px] text-muted">
-                {t('builder.summary', { count: items.length, sets: totalSets, minutes })}
-              </p>
+              <Reorder.Group axis="y" values={items} onReorder={setItems} as="ol">
+                {items.map((it) => (
+                  <ItemRow
+                    key={it.key}
+                    item={it}
+                    onChange={(patch) => update(it.key, patch)}
+                    onRemove={() => setItems((prev) => prev.filter((x) => x.key !== it.key))}
+                    onMove={(dir) => move(it.key, dir)}
+                  />
+                ))}
+              </Reorder.Group>
+            )}
+            <button
+              type="button"
+              onClick={() => setPicker(true)}
+              className={cn(
+                'relative flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left text-body text-tint transition-colors hover:bg-fill/40 active:bg-fill lg:hidden',
+                items.length > 0 && 'before:absolute before:left-4 before:right-0 before:top-0 before:h-px before:origin-top before:scale-y-50 before:bg-separator',
+              )}
+            >
+              <PlusCircle className="h-[22px] w-[22px] fill-tint text-white dark:text-card" aria-hidden />
+              {t('builder.addExercise')}
+            </button>
+            {items.length === 0 && (
+              <p className="hidden px-4 py-6 text-center text-subhead text-label2 lg:block">{t('builder.emptyBodyWide')}</p>
             )}
           </div>
+          <p className="mb-7 px-4 text-footnote text-label2">
+            {items.length === 0 ? t('builder.emptyBody') : t('builder.dragHint')}
+          </p>
 
-          {items.length === 0 ? (
-            <Empty title={t('builder.emptyTitle')}>{t('builder.emptyBody')}</Empty>
-          ) : (
-            <Reorder.Group axis="y" values={items} onReorder={setItems} as="ol" className="space-y-2">
-              {items.map((it, i) => (
-                <Row
-                  key={it.key}
-                  item={it}
-                  index={i}
-                  onChange={(patch) => update(it.key, patch)}
-                  onRemove={() => setItems((prev) => prev.filter((x) => x.key !== it.key))}
-                  onMove={(dir) => move(it.key, dir)}
-                />
-              ))}
-            </Reorder.Group>
-          )}
-
-          <Button
-            variant="line"
-            className="mt-4 w-full lg:hidden"
-            icon={<Plus className="h-4 w-4" />}
-            onClick={() => setPicker(true)}
-          >
-            {t('builder.addExercise')}
+          <Button block size="lg" icon={<Play className="fill-current" />} onClick={startWorkout} disabled={items.length === 0}>
+            {t('builder.start')}
           </Button>
+
+          {routine && (
+            <Group className="mt-7">
+              <Row title={t('routines.deleteAction')} destructive center onClick={remove} />
+            </Group>
+          )}
         </div>
 
         <aside className="hidden lg:block">
-          <Panel title={t('builder.pickerTitle')} className="sticky top-[84px]" bodyClassName="p-0">
-            <Picker onPick={add} counts={counts} height="h-[calc(100dvh-300px)]" />
-          </Panel>
+          <div className="sticky top-14 overflow-hidden rounded-xl bg-card">
+            <p className="px-4 pb-1 pt-4 text-headline">{t('builder.pickerTitle')}</p>
+            <Picker onPick={add} counts={counts} height="h-[calc(100dvh-330px)]" />
+          </div>
         </aside>
       </div>
 
-      <Sheet open={picker} onClose={() => setPicker(false)} title={t('builder.pickerTitle')}>
-        <div className="-mx-5 -my-4">
-          <Picker onPick={add} counts={counts} />
-        </div>
+      <Sheet
+        open={picker}
+        onClose={() => setPicker(false)}
+        title={t('builder.pickerTitle')}
+        trailing={
+          <Button variant="plain" className="font-semibold" onClick={() => setPicker(false)}>
+            {t('common.done')}
+          </Button>
+        }
+      >
+        <Picker onPick={add} counts={counts} inSheet />
       </Sheet>
     </>
   )
 }
 
-function Row({
+function ItemRow({
   item,
-  index,
   onChange,
   onRemove,
   onMove,
 }: {
   item: Item
-  index: number
   onChange: (patch: Partial<Item>) => void
   onRemove: () => void
   onMove: (dir: -1 | 1) => void
@@ -286,75 +321,58 @@ function Row({
     }
   }
 
+  const inline =
+    'num h-8 w-16 rounded-md bg-fill px-2 text-center text-body text-label focus:outline-none focus:ring-2 focus:ring-tint/40 dark:bg-[#767680]/30'
+
   return (
     <Reorder.Item
       value={item}
       dragListener={false}
       dragControls={controls}
-      className="relative flex items-stretch border border-line bg-board"
-      whileDrag={{ scale: 1.01, boxShadow: '0 8px 24px -12px rgb(var(--ink) / 0.35)' }}
+      className={cn('relative flex items-start gap-3 bg-card py-3 pl-2 pr-1 after:left-[52px]', separator)}
+      whileDrag={{ scale: 1.02, zIndex: 10, boxShadow: '0 12px 32px rgb(0 0 0 / 0.18)', borderRadius: 12 }}
     >
-      {item.exercise.source === 'hockey' && <span className="absolute inset-y-0 left-0 w-[3px] bg-blueline" aria-hidden />}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={t('builder.remove', { name: item.exercise.name })}
+        className="flex h-11 w-10 shrink-0 items-center justify-center"
+      >
+        <MinusCircle className="h-[22px] w-[22px] fill-red text-white dark:text-card" aria-hidden />
+      </button>
+      <div className="min-w-0 flex-1 pt-1">
+        <div className="flex items-center gap-3">
+          <ExerciseThumb exercise={item.exercise} size={40} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-body">{item.exercise.name}</p>
+            <p className="truncate text-footnote text-label2">{anatomyLine(item.exercise, v)}</p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span className="flex items-center gap-2">
+            <span className="text-subhead text-label2">{t('builder.sets')}</span>
+            <Stepper label={t('builder.sets')} value={item.sets || 1} min={1} max={20} onChange={(n) => onChange({ sets: n })} />
+          </span>
+          <label className="flex items-center gap-2">
+            <span className="text-subhead text-label2">{t('builder.reps')}</span>
+            <input value={item.reps} onChange={(e) => onChange({ reps: e.target.value })} maxLength={50} className={inline} />
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="text-subhead text-label2">{t('builder.rest')}</span>
+            <input value={item.rest} onChange={(e) => onChange({ rest: e.target.value })} maxLength={50} className={inline} />
+          </label>
+        </div>
+      </div>
       <button
         type="button"
         onPointerDown={(e) => controls.start(e)}
         onKeyDown={onKey}
         aria-label={t('builder.dragHandle', { name: item.exercise.name })}
         title={t('builder.dragHint')}
-        className="flex w-10 shrink-0 cursor-grab touch-none flex-col items-center justify-center gap-1 border-r border-line text-muted hover:text-ink active:cursor-grabbing"
+        className="flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center text-label3 hover:text-label2 active:cursor-grabbing"
       >
-        <span className="num text-xl font-bold leading-none text-ink">{index + 1}</span>
-        <GripVertical className="h-4 w-4" aria-hidden />
+        <Menu className="h-5 w-5" aria-hidden />
       </button>
-      <div className="min-w-0 flex-1 p-3">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-lg font-semibold uppercase leading-tight">{item.exercise.name}</p>
-            <p className="truncate text-[13px] text-muted">{anatomyLine(item.exercise, v)}</p>
-          </div>
-          <IconButton label={t('builder.remove', { name: item.exercise.name })} tone="danger" onClick={onRemove} className="-mr-1 -mt-1">
-            <Trash2 className="h-4 w-4" />
-          </IconButton>
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 sm:max-w-sm">
-          <Field label={t('builder.sets')}>
-            {(fid) => (
-              <Input
-                id={fid}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={20}
-                value={item.sets || ''}
-                onChange={(e) => onChange({ sets: Math.min(20, parseInt(e.target.value, 10) || 0) })}
-                className="num h-10 text-center text-lg"
-              />
-            )}
-          </Field>
-          <Field label={t('builder.reps')}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={item.reps}
-                onChange={(e) => onChange({ reps: e.target.value })}
-                maxLength={50}
-                className="num h-10 text-center text-lg"
-              />
-            )}
-          </Field>
-          <Field label={t('builder.rest')}>
-            {(fid) => (
-              <Input
-                id={fid}
-                value={item.rest}
-                onChange={(e) => onChange({ rest: e.target.value })}
-                maxLength={50}
-                className="num h-10 text-center text-lg"
-              />
-            )}
-          </Field>
-        </div>
-      </div>
     </Reorder.Item>
   )
 }
@@ -362,7 +380,17 @@ function Row({
 const PICK_PAGE = 30
 
 /** Search the library and add exercises to the routine. */
-function Picker({ onPick, counts, height }: { onPick: (e: Exercise) => void; counts: Map<number, number>; height?: string }) {
+function Picker({
+  onPick,
+  counts,
+  height,
+  inSheet,
+}: {
+  onPick: (e: Exercise) => void
+  counts: Map<number, number>
+  height?: string
+  inSheet?: boolean
+}) {
   const { t } = useTranslation()
   const v = useVocab()
   const [all, setAll] = useState(false)
@@ -373,50 +401,61 @@ function Picker({ onPick, counts, height }: { onPick: (e: Exercise) => void; cou
 
   useEffect(() => setLimit(PICK_PAGE), [filter, all])
 
-  return (
-    <div className="flex flex-col">
-      <div className="border-b border-line p-4">
-        <FilterBar filter={filter} onChange={setFilter} list={data} all={all} onAll={setAll} compact />
-      </div>
-      <div className={cn('scroll-thin overflow-y-auto', height)}>
-        {loading && !data ? (
-          <Spinner className="px-4" />
-        ) : error ? (
-          <p className="p-4 text-sm text-muted">{t('library.loadErrorBody')}</p>
-        ) : list.length === 0 ? (
-          <p className="p-4 text-sm text-muted">{all ? t('library.emptyBodyAll') : t('library.emptyBodyMine')}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {list.slice(0, limit).map((e) => {
-              const n = counts.get(e.id) ?? 0
-              return (
-                <li key={e.id} className="relative flex items-center gap-2 py-2 pl-4 pr-2">
-                  {e.source === 'hockey' && <span className="absolute inset-y-0 left-0 w-[3px] bg-blueline" aria-hidden />}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-[17px] font-semibold uppercase leading-tight">{e.name}</p>
-                    <p className="truncate text-xs text-muted">{anatomyLine(e, v)}</p>
-                  </div>
+  const rows = (
+    <>
+      {loading && !data ? (
+        <Spinner />
+      ) : error ? (
+        <p className="p-4 text-subhead text-label2">{t('library.loadErrorBody')}</p>
+      ) : list.length === 0 ? (
+        <p className="p-4 text-subhead text-label2">{all ? t('library.emptyBodyAll') : t('library.emptyBodyMine')}</p>
+      ) : (
+        list.slice(0, limit).map((e) => {
+          const n = counts.get(e.id) ?? 0
+          return (
+            <Row
+              key={e.id}
+              className="after:left-[72px]"
+              icon={<ExerciseThumb exercise={e} />}
+              title={<span className="text-label">{e.name}</span>}
+              subtitle={anatomyLine(e, v)}
+              onClick={() => onPick(e)}
+              chevron={false}
+              accessory={
+                <span className="flex shrink-0 items-center gap-1.5">
                   {n > 0 && (
-                    <span className="num text-sm font-semibold text-blueline" aria-label={t('builder.inRoutine', { count: n })}>
+                    <span className="num text-subhead font-semibold text-label2" aria-label={t('builder.inRoutine', { count: n })}>
                       ×{n}
                     </span>
                   )}
-                  <IconButton label={t('builder.add', { name: e.name })} onClick={() => onPick(e)} className="border-line text-ink">
-                    <Plus className="h-4 w-4" />
-                  </IconButton>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {list.length > limit && (
-          <div className="p-4">
-            <Button variant="ghost" className="w-full" onClick={() => setLimit((n) => n + PICK_PAGE * 2)}>
-              {t('library.showMore')}
-            </Button>
-          </div>
-        )}
+                  <PlusCircle className="h-[22px] w-[22px] fill-tint text-white dark:text-card" aria-label={t('builder.add', { name: e.name })} />
+                </span>
+              }
+            />
+          )
+        })
+      )}
+      {list.length > limit && (
+        <div className="p-3">
+          <Button variant="gray" block onClick={() => setLimit((n) => n + PICK_PAGE * 2)}>
+            {t('library.showMore')}
+          </Button>
+        </div>
+      )}
+    </>
+  )
+
+  return (
+    <div className="flex flex-col">
+      <div className={cn('space-y-3', inSheet ? 'mb-4' : 'p-4 pt-2')}>
+        <FilterBar filter={filter} onChange={setFilter} list={data} onCard={!inSheet} />
+        <ScopeSwitch all={all} onAll={setAll} className="w-full" />
       </div>
+      {inSheet ? (
+        <div className="overflow-hidden rounded-lg bg-card">{rows}</div>
+      ) : (
+        <div className={cn('scroll-thin overflow-y-auto border-t-[0.5px] border-separator', height)}>{rows}</div>
+      )}
     </div>
   )
 }

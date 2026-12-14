@@ -1,7 +1,8 @@
 import { cn } from '@shared/cn'
 
-// A line-drawn figure, like the diagram in a game program, with the trained body
-// part drawn heavier in blue-line blue. Used instead of exercise photos.
+// A simple figure with the trained body part drawn heavier, used as artwork
+// when an exercise has no image. Neutral greys only: the colour palette is
+// reserved for meanings (see the brief), and body parts aren't one of them.
 
 type Segment =
   | 'head'
@@ -49,12 +50,12 @@ export function BodyGlyph({ part, className }: { part?: string; className?: stri
       {order
         .filter((s) => !focus.has(s) && s !== 'spine')
         .map((s) => (
-          <path key={s} d={SEGMENTS[s]} className="stroke-muted/45" strokeWidth={1.4} strokeLinecap="square" />
+          <path key={s} d={SEGMENTS[s]} className="stroke-label3" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
         ))}
       {order
         .filter((s) => focus.has(s))
         .map((s) => (
-          <path key={s} d={SEGMENTS[s]} className="stroke-blueline" strokeWidth={2.6} strokeLinecap="square" />
+          <path key={s} d={SEGMENTS[s]} className="stroke-label2" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         ))}
     </svg>
   )

@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { MinusCircle } from 'lucide-react'
 import { fmtDate, fmtNum, parseDate } from '@shared/format'
-import { Button, IconButton, Segmented, Sheet } from '@shared/ui'
+import { Button, Group, IconButton, Row, Segmented, Sheet } from '@shared/ui'
 import { sum, unitOf } from '../lib/calc'
 import { MEALS, type Entry, type MealName, type PickedItem, type SavedMeal } from '../lib/types'
+import { MacroLine } from './MacroLine'
 import { FoodPicker } from './picker/FoodPicker'
 
 /**
- * Log food to a meal. Items can go straight in ("Log food") or onto a plate
- * first, so a mixed meal is logged in one go ("Log plate").
+ * Log food to a meal. Items can go straight in ("Log Food") or onto a plate
+ * first, so a mixed meal is logged in one go ("Log Plate").
  */
 export function LogFoodSheet({
   open,
@@ -46,7 +47,9 @@ export function LogFoodSheet({
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const total = sum(plate)
+  const mealName = t(`food.meal.${meal}`)
 
   const logPlate = async () => {
     setBusy(true)
@@ -58,71 +61,79 @@ export function LogFoodSheet({
   }
 
   const footer =
-    plate.length > 0 ? (
-      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 text-sm text-muted">
-          <span className="num text-xl font-bold text-ink">{fmtNum(total.calories)}</span> {t('unit.kcal')}
-          <span className="ml-3">{t('food.plate.count', { count: plate.length })}</span>
-        </p>
-        <Button variant="ghost" onClick={onClearPlate} disabled={busy}>
-          {t('food.plate.clear')}
-        </Button>
-        <Button variant="primary" onClick={logPlate} loading={busy}>
-          {t('food.plate.log')}
-        </Button>
-      </div>
+    plate.length > 0 && !reviewing ? (
+      <Button variant="filled" size="lg" block onClick={logPlate} loading={busy}>
+        {t('food.plate.logTo', { meal: mealName })}
+      </Button>
     ) : undefined
 
   return (
     <Sheet open={open} onClose={onClose} title={t('food.logSheet.title')} footer={footer} wide>
-      <div className="mb-4 space-y-2">
-        <Segmented
-          className="flex w-full [&>button]:flex-1"
-          size="sm"
-          value={meal}
-          onChange={onMeal}
-          options={MEALS.map((m) => ({ value: m, label: t(`food.meal.${m}`) }))}
-        />
-        {!isToday && (
-          <p className="border-l-2 border-blueline pl-2 text-sm text-muted">
-            {t('food.logSheet.forDay', { date: fmtDate(parseDate(day), { weekday: 'long', day: 'numeric', month: 'long' }) })}
-          </p>
-        )}
-      </div>
+      <Segmented
+        className="flex w-full"
+        label={t('food.field.meal')}
+        value={meal}
+        onChange={onMeal}
+        options={MEALS.map((m) => ({ value: m, label: t(`food.meal.${m}`) }))}
+      />
+      {isToday ? (
+        <div className="h-4" />
+      ) : (
+        <p className="mb-4 mt-2 px-4 text-center text-footnote text-label2">
+          {t('food.logSheet.forDay', { date: fmtDate(parseDate(day), { weekday: 'long', day: 'numeric', month: 'long' }) })}
+        </p>
+      )}
 
       {plate.length > 0 && (
-        <section aria-labelledby="plate-heading" className="mb-5 border border-line bg-ice/60 p-3">
-          <h3 id="plate-heading" className="mb-1 font-display text-base font-bold uppercase">
-            {t('food.plate.title', { meal: t(`food.meal.${meal}`).toLowerCase() })}
-          </h3>
-          <ul className="divide-y divide-line">
-            {plate.map((item, i) => (
-              <li key={i} className="flex items-center gap-2 py-1.5">
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {item.name}
-                  {item.portion_grams > 0 && (
-                    <span className="num ml-2 text-muted">
-                      {fmtNum(item.portion_grams)} {unitOf(item.type)}
-                    </span>
-                  )}
-                </span>
-                <span className="num text-base font-semibold">{fmtNum(item.calories)}</span>
-                <IconButton label={t('food.plate.remove', { name: item.name })} onClick={() => onRemoveFromPlate(i)} className="-mr-1">
-                  <X className="h-4 w-4" />
+        <Group
+          header={t('food.plate.title')}
+          action={
+            <Button variant="plain" size="sm" className="-mr-3 h-6" onClick={onClearPlate} disabled={busy}>
+              {t('food.plate.clear')}
+            </Button>
+          }
+          footer={
+            <span className="num">
+              {t('food.plate.summary', { count: plate.length, kcal: fmtNum(total.calories) })}
+            </span>
+          }
+        >
+          {plate.map((item, i) => (
+            <Row
+              key={i}
+              title={item.name}
+              subtitle={
+                <MacroLine
+                  amount={item.portion_grams > 0 ? `${fmtNum(item.portion_grams)} ${unitOf(item.type)}` : undefined}
+                  protein={item.protein}
+                  carbs={item.carbs}
+                  fat={item.fat}
+                />
+              }
+              value={fmtNum(item.calories)}
+              accessory={
+                <IconButton
+                  label={t('food.plate.remove', { name: item.name })}
+                  tone="red"
+                  className="-mr-3"
+                  onClick={() => onRemoveFromPlate(i)}
+                >
+                  <MinusCircle />
                 </IconButton>
-              </li>
-            ))}
-          </ul>
-        </section>
+              }
+            />
+          ))}
+        </Group>
       )}
 
       <FoodPicker
         meal={meal}
         history={history}
         saved={{ meals: savedMeals, onLog: onLogSaved, onClose }}
+        onReviewing={setReviewing}
         actions={[
-          { label: t('food.plate.add'), variant: 'line', onPick: onAddToPlate },
-          { label: t('food.logSheet.log'), variant: 'goal', onPick: onLog },
+          { label: t('food.plate.add'), variant: 'tinted', onPick: onAddToPlate },
+          { label: t('food.logSheet.log'), variant: 'filled', onPick: onLog },
         ]}
       />
     </Sheet>

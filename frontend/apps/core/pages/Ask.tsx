@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Paperclip, X } from 'lucide-react'
+import { ArrowUp, FileText, Paperclip, Plus, Sparkles, X } from 'lucide-react'
 import { api, ApiError } from '@shared/api'
 import { cn } from '@shared/cn'
-import { Button, IconButton, PageHeader, Textarea } from '@shared/ui'
+import { Button, Group, IconButton, IconTile, PageHeader, Row } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 
 interface Message {
@@ -59,6 +59,7 @@ export default function Ask() {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -67,8 +68,16 @@ export default function Ask() {
     } catch {
       /* storage unavailable */
     }
-    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    if (messages.length || busy) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [messages, busy])
+
+  // Grow the field with its text, up to about six lines.
+  useLayoutEffect(() => {
+    const el = textarea.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+  }, [input])
 
   const pick = (f: File | undefined) => {
     if (!f) return
@@ -111,87 +120,101 @@ export default function Ask() {
     }
   }
 
+  const canSend = (!!input.trim() || !!file) && !busy
+
   return (
-    <div className="flex min-h-[calc(100dvh-180px)] flex-col">
+    // Fill the viewport so the input bar rests on the bottom; the negative
+    // margin cancels the shell's bottom padding, which the bar replaces.
+    <div className="-mb-10 flex min-h-[calc(100dvh-96px)] flex-col md:-mb-12 md:min-h-[calc(100dvh-24px)]">
       <PageHeader
         title={t('ask.title')}
         actions={
           messages.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => confirm(t('ask.clearConfirm'), () => setMessages([]), { confirmLabel: t('ask.clear') })}>
+            <Button variant="plain" onClick={() => confirm(t('ask.clearConfirm'), () => setMessages([]), { confirmLabel: t('ask.clear') })}>
               {t('ask.clear')}
             </Button>
           )
         }
       />
 
-      <div className="flex-1 space-y-5" aria-live="polite">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col" aria-live="polite">
         {messages.length === 0 && (
-          <div className="max-w-prose space-y-4 text-[15px]">
-            <p>{t('ask.intro')}</p>
-            <ul className="divide-y divide-line border-y border-line">
+          <div className="flex flex-1 flex-col justify-center pb-6">
+            <div className="mb-6 flex flex-col items-center px-6 text-center">
+              <IconTile tone="tint" size={56}>
+                <Sparkles />
+              </IconTile>
+              <p className="mt-3 max-w-sm text-subhead text-label2">{t('ask.intro')}</p>
+            </div>
+            <Group header={t('ask.try')} footer={t('ask.files')}>
               {['ask.example1', 'ask.example2', 'ask.example3'].map((k) => (
-                <li key={k}>
-                  <button type="button" onClick={() => setInput(t(k))} className="w-full py-2.5 text-left text-blueline hover:underline">
-                    {t(k)}
-                  </button>
-                </li>
+                <Row
+                  key={k}
+                  title={t(k)}
+                  onClick={() => {
+                    setInput(t(k))
+                    textarea.current?.focus()
+                  }}
+                />
               ))}
-            </ul>
-            <p className="text-sm text-muted">{t('ask.files')}</p>
+            </Group>
           </div>
         )}
-        {messages.map((m, i) => (
-          <div key={i} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-            <div
-              className={cn(
-                'max-w-[85%] px-4 py-3 text-[15px] leading-relaxed sm:max-w-[70%]',
-                m.role === 'user' ? 'bg-ink text-ice' : 'border-l-4 border-blueline bg-board',
-              )}
-            >
-              {m.role === 'coach' && <p className="board-label mb-1 text-blueline">{t('ask.coach')}</p>}
-              {m.file && (
-                <p className={cn('mb-1 flex items-center gap-1.5 text-xs', m.role === 'user' ? 'text-ice/70' : 'text-muted')}>
-                  <Paperclip className="h-3 w-3" aria-hidden />
-                  {m.file}
-                </p>
-              )}
-              {render(m.text)}
+
+        <div className="flex flex-col">
+          {messages.map((m, i) => {
+            const user = m.role === 'user'
+            const first = i === 0 || messages[i - 1].role !== m.role
+            const last = i === messages.length - 1 || messages[i + 1].role !== m.role
+            return (
+              <div key={i} className={cn('flex', user ? 'justify-end' : 'justify-start', first ? 'mt-3 first:mt-0' : 'mt-0.5')}>
+                <div
+                  className={cn(
+                    'max-w-[80%] break-words rounded-[20px] px-3.5 py-2 text-body sm:max-w-[70%]',
+                    user ? 'whitespace-pre-wrap bg-tint text-white' : 'bg-card text-label',
+                    last && (user ? 'rounded-br-md' : 'rounded-bl-md'),
+                  )}
+                >
+                  {m.file && (
+                    <span
+                      className={cn(
+                        'mb-1 flex items-center gap-1.5 text-footnote',
+                        user ? 'text-white/80' : 'text-label2',
+                      )}
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">{m.file}</span>
+                    </span>
+                  )}
+                  {user ? m.text : render(m.text)}
+                </div>
+              </div>
+            )
+          })}
+          {busy && (
+            <div className="mt-3 flex justify-start">
+              <div className="flex gap-1 rounded-[20px] rounded-bl-md bg-card px-4 py-3.5" role="status" aria-label={t('ask.thinking')}>
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className="h-2 w-2 animate-pulse rounded-full bg-label3" style={{ animationDelay: `${i * 200}ms` }} />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-        {busy && (
-          <div className="flex justify-start">
-            <div className="flex gap-1 border-l-4 border-blueline bg-board px-4 py-4" role="status" aria-label={t('ask.thinking')}>
-              {[0, 1, 2].map((i) => (
-                <span key={i} className="h-2 w-2 animate-pulse bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
-              ))}
-            </div>
-          </div>
-        )}
-        <div ref={end} />
+          )}
+          <div ref={end} className="h-2" />
+        </div>
       </div>
 
+      {/* Input bar: a capsule field with attach on the leading side and send inside the trailing edge. */}
       <form
-        className="sticky bottom-20 mt-6 border-2 border-ink bg-board md:bottom-4"
+        className="sticky bottom-[88px] z-10 mx-auto mt-2 w-full max-w-3xl pb-2 pt-1 md:bottom-0 md:pb-6"
         onSubmit={(e) => {
           e.preventDefault()
           send()
         }}
       >
-        {file && (
-          <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-sm">
-            <span className="flex min-w-0 items-center gap-2 truncate">
-              <Paperclip className="h-4 w-4 shrink-0" aria-hidden />
-              {file.name}
-            </span>
-            <IconButton label={t('ask.removeFile')} onClick={() => setFile(null)} className="h-7 w-7">
-              <X className="h-4 w-4" />
-            </IconButton>
-          </div>
-        )}
-        <div className="flex items-end gap-2 p-2">
-          <IconButton label={t('ask.attach')} onClick={() => fileInput.current?.click()} disabled={busy}>
-            <Paperclip className="h-5 w-5" />
+        <div className="flex items-end gap-2">
+          <IconButton label={t('ask.attach')} variant="gray" tone="secondary" onClick={() => fileInput.current?.click()} disabled={busy} className="-ml-1.5 shrink-0">
+            <Plus />
           </IconButton>
           <input
             ref={fileInput}
@@ -203,23 +226,49 @@ export default function Ask() {
               e.target.value = ''
             }}
           />
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                send()
-              }
-            }}
-            placeholder={t('ask.placeholder')}
-            aria-label={t('ask.placeholder')}
-            rows={1}
-            className="min-h-10 flex-1 resize-none border-0 bg-transparent px-1 py-2 focus:ring-0"
-          />
-          <Button type="submit" variant="goal" loading={busy} disabled={!input.trim() && !file}>
-            {t('ask.send')}
-          </Button>
+          <div className="min-w-0 flex-1 rounded-[22px] bg-card shadow-float ring-[0.5px] ring-black/10 dark:ring-white/15">
+            {file && (
+              <div className="flex items-center gap-2 px-2 pt-2">
+                <span className="flex min-w-0 items-center gap-2 rounded-xl bg-fill py-1.5 pl-2.5 pr-1 text-subhead">
+                  <Paperclip className="h-4 w-4 shrink-0 text-label2" aria-hidden />
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFile(null)}
+                    aria-label={t('ask.removeFile')}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-label2 hover:bg-label3/30"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </button>
+                </span>
+              </div>
+            )}
+            <div className="flex items-end gap-1 py-1 pl-4 pr-1">
+              <textarea
+                ref={textarea}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    send()
+                  }
+                }}
+                placeholder={t('ask.placeholder')}
+                aria-label={t('ask.placeholder')}
+                rows={1}
+                className="scroll-thin min-h-9 flex-1 resize-none bg-transparent py-[7px] text-body text-label placeholder:text-label3 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!canSend}
+                aria-label={t('ask.send')}
+                className="mb-[2px] flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-white transition-opacity disabled:opacity-30"
+              >
+                <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.75} />
+              </button>
+            </div>
+          </div>
         </div>
       </form>
     </div>

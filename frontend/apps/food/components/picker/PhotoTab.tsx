@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, ImageUp } from 'lucide-react'
-import { Button, Field, Input, Segmented, Spinner } from '@shared/ui'
+import { ActivityIndicator, Button, Group, Segmented } from '@shared/ui'
 import { asKind } from '../../lib/calc'
 import { food, MAX_PHOTO_BYTES } from '../../lib/data'
 import { useFail } from '../../lib/hooks'
@@ -110,59 +110,86 @@ export function PhotoTab({ onPick }: { onPick: (c: Candidate) => void }) {
     )
   }
 
-  if (busy) return <Spinner label={t('food.photo.busy')} className="py-12" />
+  if (busy) {
+    return (
+      <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-xl bg-black text-white">
+        <ActivityIndicator size={28} className="text-white" />
+        <p className="text-subhead text-white/80">{t('food.photo.busy')}</p>
+      </div>
+    )
+  }
 
   if (live) {
     return (
-      <div className="border border-line bg-sb">
+      <div className="overflow-hidden rounded-xl bg-black">
         <video ref={videoRef} autoPlay playsInline muted className="aspect-[4/3] w-full object-cover" />
-        <div className="flex gap-2 p-2">
-          <Button variant="ghost" className="flex-1 text-sb-ink hover:bg-transparent hover:text-sb-ink" onClick={stopCamera}>
+        <div className="grid grid-cols-3 items-center px-4 py-3">
+          <button
+            type="button"
+            onClick={stopCamera}
+            className="justify-self-start rounded-full px-2 py-2 text-body text-white hover:bg-white/10"
+          >
             {t('common.cancel')}
-          </Button>
-          <Button variant="goal" className="flex-[2]" icon={<Camera className="h-4 w-4" />} onClick={capture}>
-            {t('food.photo.capture')}
-          </Button>
+          </button>
+          <button
+            type="button"
+            onClick={capture}
+            aria-label={t('food.photo.capture')}
+            title={t('food.photo.capture')}
+            className="flex h-[66px] w-[66px] items-center justify-center justify-self-center rounded-full border-[3px] border-white transition-transform active:scale-95"
+          >
+            <span className="h-[54px] w-[54px] rounded-full bg-white" />
+          </button>
+          <span />
         </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'plate', label: t('food.photo.plate') },
-            { value: 'barcode', label: t('food.photo.label') },
-          ]}
-        />
-        <p className="text-sm text-muted">{mode === 'plate' ? t('food.photo.plateHint') : t('food.photo.labelHint')}</p>
-      </div>
+    <div>
+      <Segmented
+        className="mb-2 flex w-full"
+        label={t('food.photo.mode')}
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'plate', label: t('food.photo.plate') },
+          { value: 'barcode', label: t('food.photo.label') },
+        ]}
+      />
+      <p className="mb-5 px-4 text-footnote text-label2">{mode === 'plate' ? t('food.photo.plateHint') : t('food.photo.labelHint')}</p>
 
-      <Field label={t('food.photo.details')} hint={t('food.photo.detailsHint')}>
-        {(id) => (
-          <Input
-            id={id}
+      <Group header={t('food.photo.details')} footer={t('food.photo.detailsHint')}>
+        <div className="px-4">
+          <input
+            aria-label={t('food.photo.details')}
             value={prompt}
             maxLength={200}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={t('food.photo.detailsPlaceholder')}
+            className="h-11 w-full bg-transparent text-body text-label placeholder:text-label3 focus:outline-none"
           />
-        )}
-      </Field>
+        </div>
+      </Group>
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" icon={<Camera className="h-4 w-4" />} onClick={startCamera}>
-          {t('food.photo.take')}
-        </Button>
-        <Button variant="line" icon={<ImageUp className="h-4 w-4" />} onClick={() => uploadRef.current?.click()}>
-          {t('food.photo.upload')}
-        </Button>
+      <div className="flex aspect-[16/9] flex-col items-center justify-center gap-4 rounded-xl bg-black px-6">
+        <Camera className="h-12 w-12 text-white/70" strokeWidth={1.5} aria-hidden />
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="gray" icon={<Camera />} className="bg-white text-black hover:bg-white/90" onClick={startCamera}>
+            {t('food.photo.take')}
+          </Button>
+          <Button
+            variant="gray"
+            icon={<ImageUp />}
+            className="bg-white/15 text-white hover:bg-white/25"
+            onClick={() => uploadRef.current?.click()}
+          >
+            {t('food.photo.upload')}
+          </Button>
+        </div>
       </div>
-      {problem && <p className="text-sm text-goal">{problem}</p>}
+      {problem && <p className="mt-2 px-4 text-footnote text-red">{problem}</p>}
 
       <input ref={uploadRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
       <input ref={captureRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />

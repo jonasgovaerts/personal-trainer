@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useScoreboard } from '@shared/AppShell'
+import { ChevronLeft, ChevronRight, CloudOff, Plus, UtensilsCrossed } from 'lucide-react'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
-import { Button, Empty, IconButton, PageHeader, Spinner } from '@shared/ui'
+import { Button, Empty, IconButton, IconTile, PageHeader, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { DayBoard } from '../components/DayBoard'
 import { EditEntrySheet } from '../components/EditEntrySheet'
@@ -15,7 +14,7 @@ import { addDays, mealForTime, scale, stampFor, sum } from '../lib/calc'
 import { failText, food } from '../lib/data'
 import { useGoals } from '../lib/goals'
 import { useBurned, useFail, useRefreshTick } from '../lib/hooks'
-import type { Entry, EntryInput, MealName, PickedItem, SavedMeal, WaterEntry } from '../lib/types'
+import { MEALS, type Entry, type EntryInput, type MealName, type PickedItem, type SavedMeal, type WaterEntry } from '../lib/types'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -111,6 +110,16 @@ export default function Today() {
     setSheetOpen(true)
   }
 
+  // ?log=1 (or ?log=<meal>) opens the log sheet, so other apps can link straight to it.
+  useEffect(() => {
+    const want = params.get('log')
+    if (want === null) return
+    openSheet(MEALS.includes(want as MealName) ? (want as MealName) : undefined)
+    const next = new URLSearchParams(params)
+    next.delete('log')
+    setParams(next, { replace: true })
+  }, [])
+
   const post = async (item: PickedItem, to: MealName, onDay: string) => {
     const body: EntryInput = { ...item, meal: to, timestamp: stampFor(onDay) }
     const created = await food.create(body)
@@ -195,6 +204,7 @@ export default function Today() {
       async () => {
         try {
           await food.remove(e.id)
+          setEditing(null)
           setEntries((prev) => (prev ?? []).filter((x) => x.id !== e.id))
           setHistory((h) => h.filter((x) => x.id !== e.id))
           toast(t('food.toast.deleted', { name: e.name }), 'success')
@@ -230,63 +240,47 @@ export default function Today() {
   }
 
   const eaten = sum(entries ?? [])
-  const net = Math.max(0, eaten.calories - (burnedToday ?? 0))
-
-  useScoreboard(
-    entries
-      ? [
-          {
-            label: burnedToday ? t('food.board.netShort') : t('food.board.kcal'),
-            value: fmtNum(net),
-            of: `/ ${fmtNum(goals.calories)}`,
-            alarm: net > goals.calories,
-          },
-          {
-            label: t('macro.protein'),
-            value: fmtNum(eaten.protein),
-            of: `/ ${fmtNum(goals.protein)} ${t('unit.g')}`,
-          },
-          { label: t('food.water.title'), value: fmtNum(waterTotal), of: `/ ${fmtNum(goals.water)} ${t('unit.ml')}` },
-        ]
-      : [],
-  )
+  const plateKcal = sum(plate).calories
 
   const title = isToday
     ? t('common.today')
     : day === addDays(today, -1)
       ? t('common.yesterday')
-      : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'short' })
+      : day > addDays(today, -7)
+        ? fmtDate(day, { weekday: 'long' })
+        : fmtDate(day, { day: 'numeric', month: 'short' })
 
   return (
     <div className="pb-6">
       <PageHeader
-        title={title}
+        title={<span className="block truncate">{title}</span>}
         kicker={fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         actions={
-          <div className="flex items-center gap-1">
+          <>
             <IconButton label={t('food.day.prev')} onClick={() => go(addDays(day, -1))}>
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft />
             </IconButton>
             <IconButton label={t('food.day.next')} onClick={() => go(addDays(day, 1))} disabled={isToday}>
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight />
             </IconButton>
             {!isToday && (
-              <Button size="sm" variant="line" onClick={() => go(today)}>
+              <Button size="sm" variant="plain" onClick={() => go(today)}>
                 {t('common.today')}
               </Button>
             )}
-            <Button variant="goal" className="ml-2" icon={<Plus className="h-4 w-4" />} onClick={() => openSheet()}>
+            <Button size="sm" className="ml-2 hidden md:inline-flex" icon={<Plus strokeWidth={2.5} />} onClick={() => openSheet()}>
               {t('food.logSheet.title')}
             </Button>
-          </div>
+          </>
         }
       />
 
       {loadError ? (
         <Empty
+          icon={<CloudOff />}
           title={t('food.err.loadTitle')}
           action={
-            <Button variant="line" onClick={() => load(false)}>
+            <Button variant="tinted" onClick={() => load(false)}>
               {t('food.retry')}
             </Button>
           }
@@ -297,40 +291,43 @@ export default function Today() {
         <Spinner />
       ) : (
         <>
-          <DayBoard eaten={eaten} burned={burnedToday} goals={goals} />
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <DayBoard eaten={eaten} burned={burnedToday} goals={goals} />
+            <WaterPanel
+              total={waterTotal}
+              goal={goals.water}
+              canUndo={water.length > 0}
+              onAdd={addWater}
+              onUndo={undoWater}
+            />
+          </div>
+
+          <Button size="lg" block className="mt-4 md:hidden" icon={<Plus strokeWidth={2.5} />} onClick={() => openSheet()}>
+            {t('food.logSheet.title')}
+          </Button>
 
           {plate.length > 0 && !sheetOpen && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border border-ink bg-board px-4 py-3">
-              <p className="min-w-0 flex-1 text-sm">
-                {t('food.plate.waiting', { count: plate.length, meal: t(`food.meal.${meal}`).toLowerCase() })}{' '}
-                <span className="num text-lg font-bold">{fmtNum(sum(plate).calories)}</span> {t('unit.kcal')}
-              </p>
-              <Button size="sm" variant="ghost" onClick={() => openSheet()}>
+            <div className="mt-4 flex items-center gap-3 rounded-xl bg-card p-4">
+              <IconTile tone="move">
+                <UtensilsCrossed />
+              </IconTile>
+              <div className="min-w-0 flex-1">
+                <p className="text-body">{t('food.plate.waiting', { count: plate.length, meal: t(`food.meal.${meal}`) })}</p>
+                <p className="num text-subhead text-label2">
+                  {fmtNum(plateKcal)} {t('unit.kcal')}
+                </p>
+              </div>
+              <Button size="sm" variant="plain" onClick={() => openSheet()}>
                 {t('food.plate.open')}
               </Button>
-              <Button size="sm" variant="primary" onClick={logPlate}>
+              <Button size="sm" variant="tinted" onClick={logPlate}>
                 {t('food.plate.log')}
               </Button>
             </div>
           )}
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
-            <MealLog
-              day={day}
-              entries={entries}
-              onAdd={(m) => openSheet(m)}
-              onEdit={setEditing}
-              onDelete={askDelete}
-            />
-            <aside className="space-y-4">
-              <WaterPanel
-                total={waterTotal}
-                goal={goals.water}
-                canUndo={water.length > 0}
-                onAdd={addWater}
-                onUndo={undoWater}
-              />
-            </aside>
+          <div className="mt-8">
+            <MealLog entries={entries} onAdd={(m) => openSheet(m)} onEdit={setEditing} />
           </div>
         </>
       )}
@@ -355,7 +352,7 @@ export default function Today() {
         onLogSaved={logSaved}
         history={history}
       />
-      <EditEntrySheet entry={editing} onClose={() => setEditing(null)} onSave={saveEdit} />
+      <EditEntrySheet entry={editing} onClose={() => setEditing(null)} onSave={saveEdit} onDelete={askDelete} />
     </div>
   )
 }

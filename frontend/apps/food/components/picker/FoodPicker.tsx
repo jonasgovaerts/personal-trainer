@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@shared/cn'
+import { BookMarked, Camera, PenLine, ScanBarcode, Search } from 'lucide-react'
 import type { Entry, MealName, PickedItem, SavedMeal } from '../../lib/types'
 import { BarcodeTab } from './BarcodeTab'
 import { ManualTab } from './ManualTab'
@@ -28,22 +29,28 @@ export function FoodPicker({
   meal,
   history,
   saved,
+  onReviewing,
 }: {
   actions: PickerAction[]
   meal?: MealName
   history?: Entry[]
   saved?: { meals: SavedMeal[] | null; onLog: (m: SavedMeal, servings: number) => Promise<void>; onClose: () => void }
+  /** Told when the review step opens or closes, so the host can hide competing actions. */
+  onReviewing?: (reviewing: boolean) => void
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('search')
   const [candidate, setCandidate] = useState<Candidate | null>(null)
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'search', label: t('food.tab.search') },
-    ...(saved ? [{ id: 'saved' as const, label: t('food.tab.saved') }] : []),
-    { id: 'barcode', label: t('food.tab.barcode') },
-    { id: 'photo', label: t('food.tab.photo') },
-    { id: 'manual', label: t('food.tab.manual') },
+  useEffect(() => onReviewing?.(!!candidate), [candidate])
+  useEffect(() => () => onReviewing?.(false), [])
+
+  const tabs: { id: Tab; label: string; icon: ReactNode }[] = [
+    { id: 'search', label: t('food.tab.search'), icon: <Search /> },
+    ...(saved ? [{ id: 'saved' as const, label: t('food.tab.saved'), icon: <BookMarked /> }] : []),
+    { id: 'barcode', label: t('food.tab.barcode'), icon: <ScanBarcode /> },
+    { id: 'photo', label: t('food.tab.photo'), icon: <Camera /> },
+    { id: 'manual', label: t('food.tab.manual'), icon: <PenLine /> },
   ]
 
   if (candidate) {
@@ -64,23 +71,34 @@ export function FoodPicker({
 
   return (
     <div>
-      <div role="tablist" aria-label={t('food.tab.how')} className="scroll-thin -mx-1 mb-4 flex overflow-x-auto border-b border-line">
-        {tabs.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === x.id}
-            onClick={() => setTab(x.id)}
-            className={cn(
-              'relative shrink-0 px-3 pb-2.5 pt-1 font-display text-[15px] font-semibold uppercase tracking-board transition-colors',
-              tab === x.id ? 'text-ink' : 'text-muted hover:text-ink',
-            )}
-          >
-            {x.label}
-            {tab === x.id && <span className="absolute inset-x-3 -bottom-px h-[3px] bg-ink" />}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label={t('food.tab.how')}
+        className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4"
+      >
+        {tabs.map((x) => {
+          const on = tab === x.id
+          return (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(x.id)}
+              className="group flex h-11 shrink-0 items-center"
+            >
+              <span
+                className={cn(
+                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-subhead font-semibold transition-colors [&_svg]:h-4 [&_svg]:w-4',
+                  on ? 'bg-tint text-white' : 'bg-card text-label group-hover:bg-fill',
+                )}
+              >
+                {x.icon}
+                {x.label}
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       <div role="tabpanel">

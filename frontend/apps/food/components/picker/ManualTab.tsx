@@ -19,9 +19,10 @@ export function ManualTab({ actions }: { actions: ReviewAction[] }) {
   }))
 
   return (
-    <div className="space-y-4">
+    <div>
       <Segmented
-        size="sm"
+        className="mb-5 flex w-full"
+        label={t('food.manual.basis')}
         value={basis}
         onChange={setBasis}
         options={[

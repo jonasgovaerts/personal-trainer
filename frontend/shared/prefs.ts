@@ -1,7 +1,6 @@
-// Language and theme live in cookies on the parent domain, so switching to Dutch
-// or night mode in one app carries over to the other two.
+// Language lives in a cookie on the parent domain, so switching to Dutch in one
+// app carries over to the other two. Appearance follows the system setting.
 
-export type Theme = 'light' | 'dark'
 export type Lang = 'en' | 'nl'
 
 /** food.jonasg.be -> .jonasg.be ; localhost/IPs -> host-only. */
@@ -20,33 +19,25 @@ export function readCookie(name: string): string | undefined {
 
 export function writeCookie(name: string, value: string) {
   const domain = parentDomain()
-  const parts = [
-    `${name}=${encodeURIComponent(value)}`,
-    'path=/',
-    'max-age=31536000',
-    'SameSite=Lax',
-  ]
+  const parts = [`${name}=${encodeURIComponent(value)}`, 'path=/', 'max-age=31536000', 'SameSite=Lax']
   if (domain) parts.push(`domain=${domain}`)
   if (window.location.protocol === 'https:') parts.push('Secure')
   document.cookie = parts.join('; ')
 }
 
-export function getTheme(): Theme {
-  const saved = readCookie('pt_theme')
-  if (saved === 'light' || saved === 'dark') return saved
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-}
-
-export function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle('dark', theme === 'dark')
-  const meta = document.querySelector('meta[name="theme-color"]')
-  // The scoreboard strip colour, so the mobile status bar blends into it.
-  meta?.setAttribute('content', theme === 'dark' ? '#050B12' : '#0B1B2B')
-}
-
-export function setTheme(theme: Theme) {
-  writeCookie('pt_theme', theme)
-  applyTheme(theme)
+/**
+ * Mirror the system appearance onto `.dark` and keep it in sync. Charts read
+ * the class to pick colours, so a class beats a bare media query here.
+ */
+export function followSystemAppearance() {
+  const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
+  const apply = () => {
+    const dark = !!mq?.matches
+    document.documentElement.classList.toggle('dark', dark)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#F2F2F7')
+  }
+  apply()
+  mq?.addEventListener?.('change', apply)
 }
 
 export function getLang(): Lang {

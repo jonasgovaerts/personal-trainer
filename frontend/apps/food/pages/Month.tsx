@@ -1,11 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { cn } from '@shared/cn'
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Activity,
+  BarChart3,
+  Beef,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
+  Download,
+  Flame,
+  Target,
+} from 'lucide-react'
+import { chartChrome, useChartColors } from '@shared/chart'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { useSession } from '@shared/session'
-import { Button, Empty, IconButton, PageHeader, Panel, Spinner, Stat } from '@shared/ui'
+import { ActivityIndicator, Button, Card, Empty, IconButton, PageHeader, Spinner, Stat } from '@shared/ui'
 import { addDays, dayOf, sum } from '../lib/calc'
 import { failText, food } from '../lib/data'
 import { useGoals } from '../lib/goals'
@@ -117,46 +130,47 @@ export default function Month() {
     ...Array<null>(lead).fill(null),
     ...Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`),
   ]
-  // Weekday names from a known Monday (2024-01-01).
-  const weekdays = Array.from({ length: 7 }, (_, i) => fmtDate(`2024-01-0${i + 1}`, { weekday: 'short' }))
+  // Weekday initials from a known Monday (2024-01-01).
+  const weekdays = Array.from({ length: 7 }, (_, i) => fmtDate(`2024-01-0${i + 1}`, { weekday: 'narrow' }))
+  const weekdayNames = Array.from({ length: 7 }, (_, i) => fmtDate(`2024-01-0${i + 1}`, { weekday: 'long' }))
 
   return (
     <div className="pb-6">
       <PageHeader
-        title={fmtDate(start, { month: 'long', year: 'numeric' })}
-        kicker={t('food.month.kicker')}
+        title={<span className="block truncate">{fmtDate(start, { month: 'long' })}</span>}
+        kicker={fmtDate(start, { year: 'numeric' })}
         actions={
-          <div className="flex items-center gap-1">
+          <>
             <IconButton label={t('food.month.prev')} onClick={() => go(shiftMonth(month, -1))}>
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft />
             </IconButton>
             <IconButton label={t('food.month.next')} onClick={() => go(shiftMonth(month, 1))} disabled={isThisMonth}>
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight />
             </IconButton>
-            {!isThisMonth && (
-              <Button size="sm" variant="line" onClick={() => go(thisMonth)}>
-                {t('food.month.current')}
-              </Button>
-            )}
+            <IconButton label={t('food.month.report')} onClick={report} disabled={!entries || busy} className="sm:hidden">
+              {busy ? <ActivityIndicator /> : <Download />}
+            </IconButton>
             <Button
-              variant="primary"
-              className="ml-2"
-              icon={<Download className="h-4 w-4" />}
+              variant="plain"
+              size="sm"
+              className="hidden sm:inline-flex"
+              icon={<Download />}
               onClick={report}
               loading={busy}
               disabled={!entries}
             >
               {t('food.month.report')}
             </Button>
-          </div>
+          </>
         }
       />
 
       {error ? (
         <Empty
+          icon={<CloudOff />}
           title={t('food.err.loadTitle')}
           action={
-            <Button variant="line" onClick={load}>
+            <Button variant="tinted" onClick={load}>
               {t('food.retry')}
             </Button>
           }
@@ -167,99 +181,91 @@ export default function Month() {
         <Spinner />
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
-            <div className="bg-board p-4">
-              <Stat label={t('food.month.avgKcal')} value={fmtNum(avg('calories'))} unit={t('unit.kcal')} size="lg" />
-            </div>
-            <div className="bg-board p-4">
-              <Stat label={t('food.month.avgProtein')} value={fmtNum(avg('protein'))} unit={t('unit.g')} size="lg" tone="blueline" />
-            </div>
-            <div className="bg-board p-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Card title={t('food.month.avgKcal')} icon={<Flame />} tone="move">
+              <Stat value={fmtNum(avg('calories'))} unit={t('unit.kcal')} sub={t('food.month.perDay')} />
+            </Card>
+            <Card title={t('food.month.avgProtein')} icon={<Beef />} tone="exercise">
+              <Stat value={fmtNum(avg('protein'))} unit={t('unit.g')} sub={t('food.month.perDay')} />
+            </Card>
+            <Card title={t('food.month.onTarget')} icon={<Target />} tone="gray">
               <Stat
-                label={t('food.month.onTarget')}
                 value={fmtNum(onTarget)}
-                unit={`/ ${fmtNum(logged.length)}`}
+                unit={t('food.month.ofDays', { count: logged.length })}
                 sub={t('food.month.onTargetSub')}
-                size="lg"
               />
-            </div>
-            <div className="bg-board p-4">
-              {burned.available ? (
-                <Stat label={t('food.month.burned')} value={fmtNum(monthBurned)} unit={t('unit.kcal')} size="lg" tone="blueline" />
-              ) : (
-                <Stat label={t('food.month.daysLogged')} value={fmtNum(logged.length)} size="lg" />
-              )}
-            </div>
-          </dl>
+            </Card>
+            {burned.available ? (
+              <Card title={t('food.month.burned')} icon={<Activity />} tone="orange">
+                <Stat value={fmtNum(monthBurned)} unit={t('unit.kcal')} sub={t('food.month.burnedSub')} />
+              </Card>
+            ) : (
+              <Card title={t('food.month.daysLogged')} icon={<CalendarCheck />} tone="gray">
+                <Stat value={fmtNum(logged.length)} unit={t('food.month.days', { count: logged.length })} />
+              </Card>
+            )}
+          </div>
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
-            <section aria-labelledby="cal-heading">
-              <h2 id="cal-heading" className="rule-heading">
-                {t('food.month.calendar')}
-              </h2>
-              <div className="mt-3 grid grid-cols-7 border-l border-t border-line">
-                {weekdays.map((w) => (
-                  <div key={w} className="border-b border-r border-line bg-ice px-1 py-1 text-center text-xs font-medium text-muted">
-                    {w}
-                  </div>
-                ))}
-                {cells.map((d, i) => {
-                  if (!d) return <div key={`pad-${i}`} className="border-b border-r border-line bg-ice/50" />
-                  const future = d > today
-                  const has = !!days[d]
-                  const n = net(d)
-                  const b = burned.available ? burned.byDay[d] ?? 0 : 0
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      disabled={future}
-                      onClick={() => navigate(d === today ? '/' : `/?date=${d}`)}
-                      aria-label={fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}
-                      className={cn(
-                        'relative flex min-h-[64px] flex-col items-start border-b border-r border-line bg-board p-1 text-left transition-colors sm:min-h-[84px] sm:p-1.5',
-                        future ? 'cursor-default opacity-40' : 'hover:bg-ice',
-                        d === today && 'outline outline-2 -outline-offset-2 outline-ink',
-                      )}
-                    >
-                      <span className="num text-sm font-semibold text-muted">{parseDate(d).getDate()}</span>
-                      {has && (
+          <div className="mt-3 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <section aria-label={t('food.month.calendar')}>
+              <div className="rounded-xl bg-card p-3 sm:p-4">
+                <div className="mb-1 flex min-h-8 items-center justify-between px-1">
+                  <h2 className="text-headline">{fmtDate(start, { month: 'long', year: 'numeric' })}</h2>
+                  {!isThisMonth && (
+                    <Button size="sm" variant="plain" className="-mr-2" onClick={() => go(thisMonth)}>
+                      {t('common.today')}
+                    </Button>
+                  )}
+                </div>
+                <div className="grid grid-cols-7" role="grid">
+                  {weekdays.map((w, i) => (
+                    <div key={i} className="py-1.5 text-center text-caption1 font-semibold text-label2" role="columnheader">
+                      <abbr title={weekdayNames[i]} className="no-underline">
+                        {w}
+                      </abbr>
+                    </div>
+                  ))}
+                  {cells.map((d, i) => {
+                    if (!d) return <div key={`pad-${i}`} />
+                    const future = d > today
+                    const has = !!days[d]
+                    const n = Math.max(0, net(d))
+                    const isToday = d === today
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        disabled={future}
+                        onClick={() => navigate(d === today ? '/' : `/?date=${d}`)}
+                        aria-label={
+                          fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }) +
+                          (has ? `, ${fmtNum(n)} ${t('unit.kcal')}` : '')
+                        }
+                        className="group flex min-h-[64px] flex-col items-center gap-1 rounded-lg py-1.5 transition-colors hover:bg-fill/50 disabled:pointer-events-none sm:min-h-[86px]"
+                      >
                         <span
                           className={cn(
-                            'num mt-auto text-base font-bold leading-none sm:text-xl',
-                            n > goals.calories ? 'text-goal' : 'text-good',
+                            'num flex h-7 w-7 items-center justify-center rounded-full text-subhead',
+                            isToday ? 'bg-red font-semibold text-white' : future ? 'text-label3' : 'text-label',
                           )}
                         >
-                          {fmtNum(Math.max(0, n))}
+                          {parseDate(d).getDate()}
                         </span>
-                      )}
-                      {b > 0 && (
-                        <span className={cn('num text-[11px] leading-tight text-blueline sm:text-xs', !has && 'mt-auto')}>
-                          −{fmtNum(b)}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
+                        {!future && <MiniRing value={has ? n : 0} goal={goals.calories} />}
+                        {has && (
+                          <span className="num hidden text-caption2 text-label2 sm:block">{fmtNum(n)}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-                <li>
-                  <span className="num font-bold text-good">{fmtNum(1850)}</span> {t('food.month.legendUnder')}
-                </li>
-                <li>
-                  <span className="num font-bold text-goal">{fmtNum(2900)}</span> {t('food.month.legendOver')}
-                </li>
-                {burned.available && (
-                  <li>
-                    <span className="num font-bold text-blueline">−{fmtNum(450)}</span> {t('food.month.legendBurned')}
-                  </li>
-                )}
-              </ul>
+              <p className="mt-1.5 px-4 text-footnote text-label2">
+                {burned.available ? t('food.month.legendNet') : t('food.month.legend')}
+              </p>
             </section>
 
-            <aside>
-              <WeekPanel week={week} goal={goals.calories} today={today} />
-            </aside>
+            <WeekCard week={week} goal={goals.calories} today={today} />
           </div>
         </>
       )}
@@ -267,74 +273,101 @@ export default function Month() {
   )
 }
 
-function WeekPanel({ week, goal, today }: { week: Entry[] | null; goal: number; today: string }) {
+/** One small calories ring for a calendar day; past 100 % it laps in a darker shade. */
+function MiniRing({ value, goal }: { value: number; goal: number }) {
+  const r = 14
+  const c = 2 * Math.PI * r
+  const p = goal > 0 ? Math.max(0, value / goal) : 0
+  const lap = (frac: number, dark?: boolean) =>
+    frac > 0 && (
+      <circle
+        cx="18"
+        cy="18"
+        r={r}
+        fill="none"
+        stroke="rgb(var(--move))"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - frac)}
+        style={dark ? { filter: 'brightness(0.72)' } : undefined}
+      />
+    )
+  return (
+    <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90 sm:h-9 sm:w-9" aria-hidden>
+      <circle cx="18" cy="18" r={r} fill="none" stroke="rgb(var(--move) / 0.18)" strokeWidth="5" />
+      {lap(Math.min(p, 1))}
+      {lap(Math.min(Math.max(p - 1, 0), 1), true)}
+    </svg>
+  )
+}
+
+function WeekCard({ week, goal, today }: { week: Entry[] | null; goal: number; today: string }) {
   const { t } = useTranslation()
+  const c = useChartColors()
+  const ch = chartChrome(c)
+
   if (!week) {
     return (
-      <Panel title={t('food.week.title')}>
-        <Spinner />
-      </Panel>
+      <Card title={t('food.week.title')} icon={<BarChart3 />} tone="move">
+        <Spinner label="" className="py-8" />
+      </Card>
     )
   }
   const totals = byDay(week)
   const list = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({ d, m: totals[d] }))
   const logged = list.filter((x) => x.m)
   const avg = (k: keyof Macros) => (logged.length ? logged.reduce((s, x) => s + x.m[k], 0) / logged.length : 0)
-  const top = Math.max(goal * 1.25, ...list.map((x) => x.m?.calories ?? 0))
-  const goalPct = (goal / top) * 100
+  const data = list.map(({ d, m }) => ({ d, label: fmtDate(d, { weekday: 'narrow' }), kcal: Math.round(m?.calories ?? 0) }))
+  const top = Math.max(goal * 1.15, ...data.map((x) => x.kcal))
 
   return (
-    <Panel title={t('food.week.title')}>
+    <Card title={t('food.week.title')} icon={<BarChart3 />} tone="move">
       {logged.length === 0 ? (
-        <p className="text-sm text-muted">{t('food.week.empty')}</p>
+        <p className="py-6 text-center text-subhead text-label2">{t('food.week.empty')}</p>
       ) : (
         <>
-          <div className="relative h-40" role="img" aria-label={t('food.week.chartLabel')}>
-            <div className="absolute inset-x-0 border-t-2 border-dashed border-blueline" style={{ bottom: `${goalPct}%` }}>
-              <span className="num absolute -top-5 right-0 text-xs text-blueline">{fmtNum(goal)}</span>
-            </div>
-            <div className="absolute inset-0 flex items-end gap-1.5">
-              {list.map(({ d, m }) => {
-                const kcal = m?.calories ?? 0
-                return (
-                  <div key={d} className="flex h-full flex-1 flex-col justify-end">
-                    <div
-                      className={cn('w-full', kcal > goal ? 'bg-goal' : 'bg-ink')}
-                      style={{ height: `${(kcal / top) * 100}%` }}
-                      title={`${fmtNum(kcal)} ${t('unit.kcal')}`}
-                    />
-                  </div>
-                )
-              })}
-            </div>
+          <Stat value={fmtNum(avg('calories'))} unit={t('unit.kcal')} sub={t('food.week.avgNote', { count: logged.length })} />
+          <div className="mt-3 h-40" role="img" aria-label={t('food.week.chartLabel')}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: -8 }}>
+                <CartesianGrid {...ch.grid} />
+                <XAxis dataKey="label" {...ch.axis} />
+                <YAxis {...ch.axis} width={40} domain={[0, Math.ceil(top / 500) * 500]} tickFormatter={(v: number) => fmtNum(v)} />
+                <Tooltip
+                  {...ch.tooltip}
+                  cursor={{ fill: c.separator, fillOpacity: 0.25 }}
+                  labelFormatter={(_, p) => (p?.[0] ? fmtDate((p[0].payload as { d: string }).d, { weekday: 'long', day: 'numeric', month: 'short' }) : '')}
+                  formatter={(v: number) => [`${fmtNum(v)} ${t('unit.kcal')}`, t('macro.calories')]}
+                />
+                <ReferenceLine y={goal} stroke={c.label3} strokeDasharray="4 4" />
+                <Bar dataKey="kcal" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                  {data.map((x) => (
+                    <Cell key={x.d} fill={x.kcal > goal ? c.red : c.move} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <div className="mt-1 flex gap-1.5 border-t border-ink pt-1">
-            {list.map(({ d }) => (
-              <span key={d} className={cn('flex-1 text-center text-[11px]', d === today ? 'font-semibold text-ink' : 'text-muted')}>
-                {fmtDate(d, { weekday: 'narrow' })}
-              </span>
-            ))}
-          </div>
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
+          <dl className="hairline-t mt-3 grid grid-cols-3 gap-3 pt-3">
             {(
               [
-                ['calories', t('food.week.avgKcal'), t('unit.kcal')],
-                ['protein', t('macro.protein'), t('unit.g')],
-                ['carbs', t('macro.carbs'), t('unit.g')],
-                ['fat', t('macro.fat'), t('unit.g')],
+                ['protein', t('macro.protein'), 'text-exercise'],
+                ['carbs', t('macro.carbs'), 'text-stand'],
+                ['fat', t('macro.fat'), 'text-indigo'],
               ] as const
-            ).map(([k, label, unit]) => (
-              <div key={k}>
-                <dt className="text-[13px] font-medium text-muted">{label}</dt>
-                <dd className="num text-2xl font-bold leading-none">
-                  {fmtNum(avg(k))} <span className="text-sm font-semibold text-muted">{unit}</span>
+            ).map(([k, label, color]) => (
+              <div key={k} className="min-w-0">
+                <dt className={cn('truncate text-footnote font-semibold', color)}>{label}</dt>
+                <dd className="num text-headline">
+                  {fmtNum(avg(k))}
+                  <span className="ml-0.5 text-footnote font-normal text-label2">{t('unit.g')}</span>
                 </dd>
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-muted">{t('food.week.avgNote', { count: logged.length })}</p>
         </>
       )}
-    </Panel>
+    </Card>
   )
 }

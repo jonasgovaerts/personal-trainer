@@ -14,6 +14,8 @@ export interface SessionExercise {
   description: string
   hockey_benefit: string
   video_url: string
+  /** Older stored sessions predate this field. */
+  image_url?: string
 }
 
 export interface SetEntry {
@@ -67,7 +69,7 @@ export function parseRest(r?: string | null): number {
   if (clock) return Number(clock[1]) * 60 + Number(clock[2])
   const both = r.match(/(\d+)\s*m(?:in)?\D*?(\d+)\s*s/i)
   if (both) return Number(both[1]) * 60 + Number(both[2])
-  const m =r.match(/(\d+(?:[.,]\d+)?)/)
+  const m = r.match(/(\d+(?:[.,]\d+)?)/)
   if (!m) return REST_DEFAULT
   let s = parseFloat(m[1].replace(',', '.'))
   if (/m/i.test(r) && !/s/i.test(r.replace(/min/i, ''))) s *= 60
@@ -99,6 +101,7 @@ function slim(e: Exercise): SessionExercise {
     description: e.description,
     hockey_benefit: e.hockey_benefit,
     video_url: e.video_url,
+    image_url: e.image_url,
   }
 }
 

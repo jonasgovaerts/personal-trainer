@@ -1,86 +1,96 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pencil, Trash2 } from 'lucide-react'
 import { api } from '@shared/api'
-import { Button, Sheet, Spinner, Tag } from '@shared/ui'
+import { Button, Empty, Group, Row, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { invalidate, paths, useErrorText, useLoad } from '../lib/data'
 import type { Exercise } from '../lib/types'
 import { useVocab } from '../lib/vocab'
-import { BodyGlyph } from './BodyGlyph'
-import { SourceTag } from './ExerciseTile'
+import { youtubeId } from '../lib/youtube'
+import { anatomyLine, ExerciseMedia, SourceTag } from './ExerciseTile'
 import { VideoBlock } from './VideoBlock'
 
+/** A label/value row whose value may wrap onto more lines (Row truncates). */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="relative flex min-h-11 items-start gap-4 px-4 py-[11px] after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:origin-bottom after:scale-y-50 after:bg-separator last:after:hidden">
+      <span className="shrink-0 text-body">{label}</span>
+      <span className="min-w-0 flex-1 text-right text-body text-label2">{children}</span>
+    </div>
+  )
+}
+
+/** A paragraph in an inset group. */
+function Prose({ children }: { children: ReactNode }) {
+  return <p className="whitespace-pre-line px-4 py-3 text-body">{children}</p>
+}
+
 /** Everything about one exercise, fetched with its steps. */
-export function ExerciseDetail({ exercise: e }: { exercise: Exercise }) {
+export function ExerciseDetail({ exercise: e, media = true }: { exercise: Exercise; media?: boolean }) {
   const { t, i18n } = useTranslation()
   const v = useVocab()
   const steps = (e.steps ?? []).filter(Boolean)
   const secondary = (e.secondary_muscles ?? []).filter(Boolean)
   const dutchText = e.source === 'hockey' && i18n.language !== 'nl'
   const englishSteps = e.source === 'library' && i18n.language === 'nl'
+  const hasVideo = e.source === 'hockey' && !!youtubeId(e.video_url)
+  const gear = e.equipment ?? []
 
   return (
-    <div className="space-y-5">
-      <div className="flex gap-4">
-        <span className="flex h-24 w-16 shrink-0 items-center justify-center border border-line bg-ice">
-          <BodyGlyph part={e.body_part} className="h-20 w-12" />
-        </span>
-        <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {e.body_part && (
-            <>
-              <dt className="text-muted">{t('detail.bodyPart')}</dt>
-              <dd className="font-medium">{v.bodyPart(e.body_part)}</dd>
-            </>
-          )}
-          {e.target && (
-            <>
-              <dt className="text-muted">{t('detail.target')}</dt>
-              <dd className="font-medium">{v.target(e.target)}</dd>
-            </>
-          )}
-          {secondary.length > 0 && (
-            <>
-              <dt className="text-muted">{t('detail.secondary')}</dt>
-              <dd>{secondary.map((m) => v.muscle(m)).join(', ')}</dd>
-            </>
-          )}
-          <dt className="text-muted">{t('detail.gear')}</dt>
-          <dd>{(e.equipment ?? []).length ? (e.equipment ?? []).map((q) => v.gear(q)).join(', ') : t('gear.bodyweight')}</dd>
-        </dl>
+    <div>
+      {media &&
+        (hasVideo ? (
+          <VideoBlock url={e.video_url} title={e.name} poster={e.image_url} className="mb-4" />
+        ) : (
+          <ExerciseMedia exercise={e} className="mb-4 aspect-video w-full rounded-xl" glyphClassName="h-[62%] w-auto" />
+        ))}
+
+      <div className="mb-5 px-1">
+        <h3 className="text-title2 font-bold">{e.name}</h3>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          {anatomyLine(e, v) && <span className="text-subhead text-label2">{anatomyLine(e, v)}</span>}
+          <SourceTag source={e.source} />
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        <SourceTag source={e.source} />
-      </div>
-
-      {e.source === 'hockey' && <VideoBlock url={e.video_url} title={e.name} />}
+      <Group>
+        {e.body_part && <Fact label={t('detail.bodyPart')}>{v.bodyPart(e.body_part)}</Fact>}
+        {e.target && <Fact label={t('detail.target')}>{v.target(e.target)}</Fact>}
+        {secondary.length > 0 && <Fact label={t('detail.secondary')}>{secondary.map((m) => v.muscle(m)).join(', ')}</Fact>}
+        <Fact label={t('detail.gear')}>{gear.length ? gear.map((q) => v.gear(q)).join(', ') : t('gear.bodyweight')}</Fact>
+      </Group>
 
       {e.hockey_benefit && (
-        <div className="border-l-[3px] border-blueline pl-3">
-          <p className="font-display text-sm font-semibold uppercase tracking-board text-blueline">{t('detail.onIce')}</p>
-          <p className="mt-0.5 text-[15px]">{e.hockey_benefit}</p>
-        </div>
+        <Group header={t('detail.onIce')}>
+          <Prose>{e.hockey_benefit}</Prose>
+        </Group>
       )}
 
-      {e.description && <p className="whitespace-pre-line text-[15px] leading-relaxed">{e.description}</p>}
-      {dutchText && (e.description || e.hockey_benefit) && <p className="text-xs text-muted">{t('detail.dutchNote')}</p>}
+      {e.description && (
+        <Group header={t('detail.about')} footer={dutchText ? t('detail.dutchNote') : undefined}>
+          <Prose>{e.description}</Prose>
+        </Group>
+      )}
 
       {steps.length > 0 && (
-        <div>
-          <h3 className="rule-heading mb-3">{t('detail.steps')}</h3>
-          <ol className="space-y-2.5">
-            {steps.map((s, i) => (
-              <li key={i} className="flex gap-3 text-[15px] leading-snug">
-                <span className="num w-5 shrink-0 text-right text-lg font-bold leading-tight text-blueline">{i + 1}</span>
-                <span>{s}</span>
-              </li>
-            ))}
-          </ol>
-          {englishSteps && <p className="mt-3 text-xs text-muted">{t('detail.englishNote')}</p>}
-        </div>
+        <Group header={t('detail.steps')} footer={englishSteps ? t('detail.englishNote') : undefined}>
+          {steps.map((s, i) => (
+            <div
+              key={i}
+              className="relative flex gap-3 px-4 py-3 after:absolute after:bottom-0 after:left-[52px] after:right-0 after:h-px after:origin-bottom after:scale-y-50 after:bg-separator last:after:hidden"
+            >
+              <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-fill text-footnote font-semibold text-label2">
+                {i + 1}
+              </span>
+              <span className="text-body">{s}</span>
+            </div>
+          ))}
+        </Group>
       )}
 
-      {!steps.length && !e.description && !e.hockey_benefit && <p className="text-sm text-muted">{t('detail.noSteps')}</p>}
+      {!steps.length && !e.description && !e.hockey_benefit && (
+        <p className="px-4 text-footnote text-label2">{t('detail.noSteps')}</p>
+      )}
     </div>
   )
 }
@@ -124,28 +134,24 @@ export function ExerciseSheet({
       open={id !== null}
       onClose={onClose}
       wide
-      title={e?.name ?? (error ? t('library.notFound') : t('common.loading'))}
-      footer={
+      title={e ? t('detail.title') : error ? t('library.notFound') : ''}
+      trailing={
         e?.source === 'custom' ? (
-          <>
-            <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => remove(e)}>
-              {t('common.delete')}
-            </Button>
-            <Button variant="line" icon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(e)}>
-              {t('common.edit')}
-            </Button>
-          </>
+          <Button variant="plain" onClick={() => onEdit(e)}>
+            {t('common.edit')}
+          </Button>
         ) : undefined
       }
     >
       {loading && !e && <Spinner />}
-      {error && <p className="text-sm text-muted">{t('library.notFoundBody')}</p>}
+      {error && <Empty title={t('library.notFound')}>{t('library.notFoundBody')}</Empty>}
       {e && <ExerciseDetail exercise={e} />}
-      {e && e.source === 'library' && (
-        <p className="mt-6 border-t border-line pt-3 text-xs text-muted">
-          {t('detail.credit')} <Tag className="ml-1 h-5 text-[11px]">MIT</Tag>
-        </p>
+      {e?.source === 'custom' && (
+        <Group>
+          <Row title={t('library.deleteAction')} destructive center onClick={() => remove(e)} />
+        </Group>
       )}
+      {e?.source === 'library' && <p className="px-4 text-footnote text-label2">{t('detail.credit')}</p>}
     </Sheet>
   )
 }

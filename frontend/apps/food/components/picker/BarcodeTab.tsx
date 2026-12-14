@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ScanBarcode } from 'lucide-react'
-import { Button, Field, Input } from '@shared/ui'
+import { Camera, ScanBarcode } from 'lucide-react'
+import { Button, FieldRow, Group, Row } from '@shared/ui'
 import { food } from '../../lib/data'
 import { useFail } from '../../lib/hooks'
 import type { Candidate } from './Review'
@@ -94,63 +94,72 @@ export function BarcodeTab({ onPick, onTryPhoto }: { onPick: (c: Candidate) => v
   const valid = BARCODE.test(code.replace(/\s/g, ''))
 
   return (
-    <div className="space-y-4">
+    <div>
+      {scanning ? (
+        <div className="mb-6 overflow-hidden rounded-xl bg-black">
+          <div id={READER_ID} className="w-full [&_video]:!w-full [&_video]:object-cover" />
+          <div className="flex justify-center p-3">
+            <Button variant="gray" className="bg-white/15 text-white hover:bg-white/25" onClick={() => setScanning(false)}>
+              {t('food.barcode.stop')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mb-6 flex aspect-[16/9] flex-col items-center justify-center gap-4 rounded-xl bg-black px-6 text-center">
+          <ScanBarcode className="h-12 w-12 text-white/70" strokeWidth={1.5} aria-hidden />
+          <Button
+            variant="gray"
+            icon={<Camera />}
+            className="bg-white/15 text-white hover:bg-white/25"
+            onClick={() => setScanning(true)}
+          >
+            {t('food.barcode.scan')}
+          </Button>
+        </div>
+      )}
+      {scanError && <p className="-mt-4 mb-6 px-4 text-footnote text-red">{t('food.err.camera')}</p>}
+
       <form
-        className="flex items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           lookup(code)
         }}
       >
-        <Field
-          label={t('food.barcode.label')}
-          className="min-w-0 flex-1"
-          hint={code && !valid ? t('food.err.badBarcode') : undefined}
+        <Group
+          header={t('food.barcode.manualHeader')}
+          footer={code && !valid ? <span className="text-red">{t('food.err.badBarcode')}</span> : t('food.barcode.scanHint')}
         >
-          {(id) => (
-            <Input
-              id={id}
-              inputMode="numeric"
-              autoComplete="off"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value)
-                setNotFound(false)
-              }}
-              placeholder="5410000000000"
-              className="num tracking-wider"
-            />
-          )}
-        </Field>
-        <Button type="submit" variant="primary" className="h-11" disabled={!valid} loading={busy}>
+          <FieldRow label={t('food.barcode.label')}>
+            {(id, cls) => (
+              <input
+                id={id}
+                inputMode="numeric"
+                autoComplete="off"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  setNotFound(false)
+                }}
+                placeholder="5410000000000"
+                className={`num ${cls}`}
+              />
+            )}
+          </FieldRow>
+        </Group>
+        <Button type="submit" variant="tinted" block disabled={!valid} loading={busy}>
           {t('food.barcode.lookup')}
         </Button>
       </form>
 
       {notFound && (
-        <div className="border-l-2 border-warn pl-3 text-sm">
-          <p>{t('food.err.notFound')}</p>
-          <button type="button" onClick={onTryPhoto} className="mt-1 font-medium text-blueline underline-offset-2 hover:underline">
-            {t('food.barcode.tryPhoto')}
-          </button>
-        </div>
-      )}
-
-      {scanning ? (
-        <div className="border border-line bg-sb">
-          <div id={READER_ID} className="w-full" />
-          <Button variant="ghost" className="w-full text-sb-ink hover:bg-transparent hover:text-sb-ink" onClick={() => setScanning(false)}>
-            {t('food.barcode.stop')}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-3 border border-dashed border-line p-5">
-          <p className="text-sm text-muted">{t('food.barcode.scanHint')}</p>
-          <Button variant="line" icon={<ScanBarcode className="h-4 w-4" />} onClick={() => setScanning(true)}>
-            {t('food.barcode.scan')}
-          </Button>
-          {scanError && <p className="text-sm text-goal">{t('food.err.camera')}</p>}
-        </div>
+        <Group className="mb-0 mt-6">
+          <Row title={t('food.err.notFound')} subtitle={t('food.barcode.notFoundBody')} />
+          <Row
+            icon={<Camera className="h-[22px] w-[22px] text-tint" aria-hidden />}
+            title={t('food.barcode.tryPhoto')}
+            onClick={onTryPhoto}
+          />
+        </Group>
       )}
     </div>
   )
