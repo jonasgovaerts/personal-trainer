@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -27,10 +28,23 @@ func ConnectDB(models ...interface{}) *gorm.DB {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=UTC",
 		host, Env("DB_USER", "postgres"), Env("DB_PASSWORD", "postgres"), Env("DB_NAME", "personal_trainer"), port)
 
-	log.Printf("INFO: connecting to database at %s:%s", host, port)
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	// Retry for a while: after a node move or a fresh deploy Postgres is often
+	// not accepting connections yet when the service starts.
+	const attempts = 10
+	var db *gorm.DB
+	var err error
+	for i := 1; i <= attempts; i++ {
+		log.Printf("INFO: connecting to database at %s:%s (attempt %d/%d)", host, port, i, attempts)
+		if db, err = gorm.Open(postgres.Open(dsn), &gorm.Config{}); err == nil {
+			break
+		}
+		log.Printf("WARN: database not reachable: %v", err)
+		if i < attempts {
+			time.Sleep(2 * time.Second)
+		}
+	}
 	if err != nil {
-		log.Fatalf("FATAL: failed to connect to database: %v", err)
+		log.Fatalf("FATAL: failed to connect to database after %d attempts: %v", attempts, err)
 	}
 	if err := db.AutoMigrate(models...); err != nil {
 		log.Fatalf("FATAL: auto-migrate failed: %v", err)
