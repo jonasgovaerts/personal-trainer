@@ -30,6 +30,24 @@ interface SessionState {
   refreshProfile: () => Promise<void>
 }
 
+const BOOT_TIMEOUT_MS = 15_000
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms)
+    p.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(timer)
+        reject(e)
+      },
+    )
+  })
+}
+
 const SessionContext = createContext<SessionState | null>(null)
 
 type Status = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; meta: Meta; profile: Profile }
@@ -49,8 +67,16 @@ export function SessionProvider({
     let alive = true
     ;(async () => {
       try {
-        const meta = await loadMeta()
-        const profile = await api.core.get<Profile>('/api/user/me')
+        // Never spin forever: if core is unreachable (wrong DNS, server down), show
+        // the "can't connect" screen with a reload button instead.
+        const { meta, profile } = await withTimeout(
+          (async () => {
+            const meta = await loadMeta()
+            const profile = await api.core.get<Profile>('/api/user/me')
+            return { meta, profile }
+          })(),
+          BOOT_TIMEOUT_MS,
+        )
         if (alive) setStatus({ kind: 'ready', meta, profile })
       } catch (err) {
         // A 401 has already navigated away to the login page.

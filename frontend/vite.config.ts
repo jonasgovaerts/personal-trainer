@@ -21,7 +21,8 @@ if (!(app in APPS)) {
 export default defineConfig({
   root: fileURLToPath(new URL(`./apps/${app}`, import.meta.url)),
   envDir: fileURLToPath(new URL('.', import.meta.url)),
-  publicDir: fileURLToPath(new URL('./public', import.meta.url)),
+  // Per-app static files: favicon, home-screen icons and web app manifest.
+  publicDir: fileURLToPath(new URL(`./apps/${app}/public`, import.meta.url)),
   plugins: [react()],
   resolve: {
     alias: {
