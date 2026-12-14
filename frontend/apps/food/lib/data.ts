@@ -28,6 +28,9 @@ const entries = (v: Entry[] | null) => list(v).map(toEntry)
 /** Typed bodies are plain JSON objects; the api client wants a record. */
 const json = (body: object) => body as Record<string, unknown>
 
+/** Language for food names from the food databases. */
+const lang = () => (i18n.language?.startsWith('nl') ? 'nl' : 'en')
+
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
 export const food = {
@@ -38,11 +41,17 @@ export const food = {
   update: (id: number, body: EntryInput) => api.food.put<Entry>(`/api/nutrition/${id}`, json(body)).then(toEntry),
   remove: (id: number) => api.food.del<unknown>(`/api/nutrition/${id}`),
 
+  /** Ranked: your history, NEVO, then Open Food Facts; names in the UI language. */
   search: (q: string) =>
-    api.food.get<Product[] | null>(`/api/nutrition/search?q=${encodeURIComponent(q)}`).then(list),
-  barcode: (code: string) => api.food.get<Product>(`/api/nutrition/barcode?barcode=${encodeURIComponent(code)}`),
-  /** Multipart field is `image`; optional `prompt` adds context for the model. */
-  analyze: (image: Blob, mode: 'plate' | 'barcode', prompt: string) => {
+    api.food.get<Product[] | null>(`/api/nutrition/search?q=${encodeURIComponent(q)}&lang=${lang()}`).then(list),
+  barcode: (code: string) =>
+    api.food.get<Product>(`/api/nutrition/barcode?barcode=${encodeURIComponent(code)}&lang=${lang()}`),
+  /**
+   * `label` reads a nutrition table exactly (per 100 g/ml, with `missing`);
+   * `plate` estimates a whole meal. Multipart field is `image`; optional
+   * `prompt` adds context for the model.
+   */
+  analyze: (image: Blob, mode: 'plate' | 'label', prompt: string) => {
     const form = new FormData()
     form.append('image', image, image instanceof File ? image.name : 'capture.jpg')
     if (prompt.trim()) form.append('prompt', prompt.trim())
@@ -64,6 +73,8 @@ export const food = {
 const SERVER_MESSAGES: Record<string, string> = {
   'Invalid barcode': 'food.err.badBarcode',
   'Product not found': 'food.err.notFound',
+  'Could not reach the food database': 'food.err.foodDb',
+  'Could not read a nutrition label in the photo': 'food.err.noLabel',
   'File too large or invalid form': 'food.err.photoTooBig',
   'File must be an image': 'food.err.photoType',
   'Image is required': 'food.err.photoType',

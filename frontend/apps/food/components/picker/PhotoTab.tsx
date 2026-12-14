@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Camera, ImageUp } from 'lucide-react'
+import { Camera, ImageUp, ScanText } from 'lucide-react'
 import { ActivityIndicator, Button, Group, Segmented } from '@shared/ui'
-import { asKind } from '../../lib/calc'
+import { codeInPhoto } from '../../lib/barcode'
 import { food, MAX_PHOTO_BYTES } from '../../lib/data'
 import { useFail } from '../../lib/hooks'
-import type { Candidate } from './Review'
+import { fromProduct, type Candidate } from './candidate'
 
-type Mode = 'plate' | 'barcode'
+export type PhotoMode = 'plate' | 'label'
 
 /**
- * Photo analysis. Security: this is user-supplied file processing. The client
- * accepts only image/* up to 10 MB (the server enforces the same), never logs
- * image data, and only sends it to the food service.
+ * Photo analysis: `plate` estimates a whole meal, `label` reads a nutrition
+ * table exactly. A label photo is first checked for a barcode on the device;
+ * when the pack is known, that exact lookup is used and no photo is uploaded.
+ *
+ * Security: this is user-supplied file processing. The client accepts only
+ * image/* up to 10 MB (the server enforces the same), never logs image data,
+ * and only sends it to the food service.
  */
-export function PhotoTab({ onPick }: { onPick: (c: Candidate) => void }) {
+export function PhotoTab({ onPick, initialMode = 'plate' }: { onPick: (c: Candidate) => void; initialMode?: PhotoMode }) {
   const { t } = useTranslation()
   const fail = useFail()
-  const [mode, setMode] = useState<Mode>('plate')
+  const [mode, setMode] = useState<PhotoMode>(initialMode)
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [live, setLive] = useState(false)
@@ -54,23 +58,47 @@ export function PhotoTab({ onPick }: { onPick: (c: Candidate) => void }) {
     }
     setBusy(true)
     try {
-      const r = await food.analyze(image, mode, prompt)
+      if (mode === 'label' && (await pickByBarcode(image))) return
+      const r = await food.analyze(image, mode, mode === 'plate' ? prompt : '')
+      const c = fromProduct(r)
       onPick({
-        name: r.name?.trim() || '',
-        type: asKind(r.type),
-        basis: mode === 'plate' ? 'total' : 'per100',
-        calories: Number(r.calories) || 0,
-        protein: Number(r.protein) || 0,
-        carbs: Number(r.carbs) || 0,
-        fat: Number(r.fat) || 0,
-        fiber: Number(r.fiber) || 0,
-        note: t('food.photo.estimate'),
+        ...c,
+        // A label is per 100 g/ml; a plate is the whole meal.
+        basis: mode === 'label' ? 'per100' : 'total',
+        servingGrams: undefined,
+        missing: mode === 'label' ? c.missing : undefined,
+        note: mode === 'label' ? t('food.photo.fromLabel') : t('food.photo.estimate'),
       })
       setPrompt('')
     } catch (err) {
-      fail(err, t('food.err.aiFailed'), 'photo analysis')
+      if ((err as { status?: number }).status === 422) {
+        console.info('food: no nutrition label in the photo')
+        setProblem(t('food.err.noLabel'))
+      } else {
+        fail(err, t('food.err.aiFailed'), 'photo analysis')
+      }
     } finally {
       setBusy(false)
+    }
+  }
+
+  /**
+   * If the label photo also shows a barcode we know, use that product: exact,
+   * and nothing to upload. Only a miss (or the lookup being down) falls
+   * through to reading the label.
+   */
+  const pickByBarcode = async (image: Blob): Promise<boolean> => {
+    const code = await codeInPhoto(image)
+    if (!code) return false
+    try {
+      const p = await food.barcode(code)
+      onPick({ ...fromProduct(p, code), note: t('food.photo.fromBarcode') })
+      return true
+    } catch (err) {
+      const status = (err as { status?: number }).status
+      if (status === 401) throw err
+      console.info(`food: barcode in label photo not usable (${status ?? 'network'}), reading the label`)
+      return false
     }
   }
 
@@ -114,7 +142,7 @@ export function PhotoTab({ onPick }: { onPick: (c: Candidate) => void }) {
     return (
       <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-xl bg-black text-white">
         <ActivityIndicator size={28} className="text-white" />
-        <p className="text-subhead text-white/80">{t('food.photo.busy')}</p>
+        <p className="text-subhead text-white/80">{t(mode === 'label' ? 'food.photo.busyLabel' : 'food.photo.busy')}</p>
       </div>
     )
   }
@@ -152,29 +180,38 @@ export function PhotoTab({ onPick }: { onPick: (c: Candidate) => void }) {
         className="mb-2 flex w-full"
         label={t('food.photo.mode')}
         value={mode}
-        onChange={setMode}
+        onChange={(m) => {
+          setMode(m)
+          setProblem(null)
+        }}
         options={[
           { value: 'plate', label: t('food.photo.plate') },
-          { value: 'barcode', label: t('food.photo.label') },
+          { value: 'label', label: t('food.photo.label') },
         ]}
       />
       <p className="mb-5 px-4 text-footnote text-label2">{mode === 'plate' ? t('food.photo.plateHint') : t('food.photo.labelHint')}</p>
 
-      <Group header={t('food.photo.details')} footer={t('food.photo.detailsHint')}>
-        <div className="px-4">
-          <input
-            aria-label={t('food.photo.details')}
-            value={prompt}
-            maxLength={200}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={t('food.photo.detailsPlaceholder')}
-            className="h-11 w-full bg-transparent text-body text-label placeholder:text-label3 focus:outline-none"
-          />
-        </div>
-      </Group>
+      {mode === 'plate' && (
+        <Group header={t('food.photo.details')} footer={t('food.photo.detailsHint')}>
+          <div className="px-4">
+            <input
+              aria-label={t('food.photo.details')}
+              value={prompt}
+              maxLength={200}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder={t('food.photo.detailsPlaceholder')}
+              className="h-11 w-full bg-transparent text-body text-label placeholder:text-label3 focus:outline-none"
+            />
+          </div>
+        </Group>
+      )}
 
       <div className="flex aspect-[16/9] flex-col items-center justify-center gap-4 rounded-xl bg-black px-6">
-        <Camera className="h-12 w-12 text-white/70" strokeWidth={1.5} aria-hidden />
+        {mode === 'label' ? (
+          <ScanText className="h-12 w-12 text-white/70" strokeWidth={1.5} aria-hidden />
+        ) : (
+          <Camera className="h-12 w-12 text-white/70" strokeWidth={1.5} aria-hidden />
+        )}
         <div className="flex flex-wrap justify-center gap-2">
           <Button variant="gray" icon={<Camera />} className="bg-white text-black hover:bg-white/90" onClick={startCamera}>
             {t('food.photo.take')}

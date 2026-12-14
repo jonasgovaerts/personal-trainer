@@ -39,6 +39,11 @@ spec:
                 secretKeyRef:
                   name: app-secrets
                   key: LLM_API_KEY
+            # Optional: import the NEVO CSV on start when it changed (needs a volume
+            # holding the file). Alternatively run "./server -import-nevo <file>"
+            # once in the pod; see README "Food data".
+            # - name: NEVO_CSV
+            #   value: /data/nevo/NEVO2025_v9.0.csv
           ports:
             - containerPort: 8080
           readinessProbe:

@@ -5,7 +5,7 @@ import { BookMarked, Camera, PenLine, ScanBarcode, Search } from 'lucide-react'
 import type { Entry, MealName, PickedItem, SavedMeal } from '../../lib/types'
 import { BarcodeTab } from './BarcodeTab'
 import { ManualTab } from './ManualTab'
-import { PhotoTab } from './PhotoTab'
+import { PhotoTab, type PhotoMode } from './PhotoTab'
 import { Review, type Candidate, type ReviewAction } from './Review'
 import { SavedMealsTab } from './SavedMealsTab'
 import { SearchTab } from './SearchTab'
@@ -40,6 +40,7 @@ export function FoodPicker({
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('search')
+  const [photoMode, setPhotoMode] = useState<PhotoMode>('plate')
   const [candidate, setCandidate] = useState<Candidate | null>(null)
 
   useEffect(() => onReviewing?.(!!candidate), [candidate])
@@ -84,7 +85,10 @@ export function FoodPicker({
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={() => setTab(x.id)}
+              onClick={() => {
+                setTab(x.id)
+                if (x.id === 'photo' && tab !== 'photo') setPhotoMode('plate')
+              }}
               className="group flex h-11 shrink-0 items-center"
             >
               <span
@@ -104,8 +108,16 @@ export function FoodPicker({
       <div role="tabpanel">
         {tab === 'search' && <SearchTab onPick={setCandidate} meal={meal} history={history} />}
         {tab === 'saved' && saved && <SavedMealsTab {...saved} />}
-        {tab === 'barcode' && <BarcodeTab onPick={setCandidate} onTryPhoto={() => setTab('photo')} />}
-        {tab === 'photo' && <PhotoTab onPick={setCandidate} />}
+        {tab === 'barcode' && (
+          <BarcodeTab
+            onPick={setCandidate}
+            onPhotoLabel={() => {
+              setPhotoMode('label')
+              setTab('photo')
+            }}
+          />
+        )}
+        {tab === 'photo' && <PhotoTab key={photoMode} onPick={setCandidate} initialMode={photoMode} />}
         {tab === 'manual' && <ManualTab actions={actions} />}
       </div>
     </div>

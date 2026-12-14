@@ -6,29 +6,11 @@ import { fmtNum } from '@shared/format'
 import { num, r1, scale, unitOf } from '../../lib/calc'
 import { MacroLine } from '../MacroLine'
 import type { FoodKind, PickedItem } from '../../lib/types'
+import { MACRO_FIELDS, type Candidate, type MacroField } from './candidate'
 
-/**
- * A candidate waiting for review. `basis` says what the numbers describe:
- * per100 = per 100 g/ml (search, barcode, label photo); total = the whole
- * portion (plate photo, manual entry of a known portion).
- */
-export interface Candidate {
-  barcode?: string
-  name: string
-  brand?: string
-  image?: string
-  type: FoodKind
-  basis: 'per100' | 'total'
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-  fiber: number
-  /** Optional hint shown above the values, e.g. "Estimated from your photo". */
-  note?: string
-}
+export type { Candidate } from './candidate'
 
-type Fields = Record<'calories' | 'protein' | 'carbs' | 'fat' | 'fiber', string>
+type Fields = Record<MacroField, string>
 
 const show = (n: number) => (n ? String(r1(n)) : '')
 
@@ -50,20 +32,21 @@ export function Review({
   onBack?: () => void
 }) {
   const { t } = useTranslation()
+  const missing = candidate.missing ?? []
   const [name, setName] = useState(candidate.name)
   const [type, setType] = useState<FoodKind>(candidate.type)
-  const [f, setF] = useState<Fields>({
-    calories: show(candidate.calories),
-    protein: show(candidate.protein),
-    carbs: show(candidate.carbs),
-    fat: show(candidate.fat),
-    fiber: show(candidate.fiber),
-  })
-  const [amount, setAmount] = useState(candidate.basis === 'per100' ? '100' : '1')
+  const [f, setF] = useState<Fields>(
+    () =>
+      Object.fromEntries(
+        MACRO_FIELDS.map((k) => [k, missing.includes(k) ? '' : show(candidate[k])]),
+      ) as Fields,
+  )
+  const per100 = candidate.basis === 'per100'
+  const grams = candidate.servingGrams
+  const [amount, setAmount] = useState(per100 ? String(grams ? Math.round(grams) : 100) : '1')
   const [busy, setBusy] = useState<number | null>(null)
 
   const unit = unitOf(type)
-  const per100 = candidate.basis === 'per100'
   const base = {
     calories: num(f.calories),
     protein: num(f.protein),
@@ -82,7 +65,7 @@ export function Review({
       barcode: candidate.barcode,
       name: name.trim(),
       type,
-      portion_grams: per100 ? qty : 0,
+      portion_grams: per100 ? qty : grams ? r1(grams * qty) : 0,
       ...result,
     }
     setBusy(i)
@@ -97,11 +80,39 @@ export function Review({
 
   const set = (k: keyof Fields) => (e: ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
 
-  const numberRow = (k: keyof Fields, label: string, unitLabel: string) => (
-    <FieldRow label={label} unit={unitLabel}>
-      {(id, cls) => <input id={id} inputMode="decimal" value={f[k]} onChange={set(k)} placeholder="0" className={`num ${cls}`} />}
-    </FieldRow>
-  )
+  // Fields a label photo couldn't read stay empty with a tinted prompt, so they
+  // stand out and are one tap away.
+  const numberRow = (k: keyof Fields, label: string, unitLabel: string) => {
+    const ask = missing.includes(k) && f[k] === ''
+    return (
+      <FieldRow label={label} unit={unitLabel}>
+        {(id, cls) => (
+          <input
+            id={id}
+            inputMode="decimal"
+            value={f[k]}
+            onChange={set(k)}
+            placeholder={ask ? t('food.review.fillIn') : '0'}
+            className={`num ${cls} ${ask ? 'placeholder:text-tint' : ''}`}
+          />
+        )}
+      </FieldRow>
+    )
+  }
+
+  const names = missing.map((k) => t(`food.review.field.${k}`))
+  const missingNote =
+    names.length > 0
+      ? t('food.review.missing', {
+          count: names.length,
+          fields:
+            names.length === 1
+              ? names[0]
+              : `${names.slice(0, -1).join(', ')} ${t('food.review.and')} ${names[names.length - 1]}`,
+        })
+      : null
+  // What still needs doing beats the general hint.
+  const valuesFooter = missingNote ?? candidate.note
 
   return (
     <form
@@ -144,8 +155,14 @@ export function Review({
       </Group>
 
       <Group
-        header={per100 ? t('food.review.per100', { unit }) : t('food.review.perPortion')}
-        footer={candidate.note}
+        header={
+          per100
+            ? t('food.review.per100', { unit })
+            : grams
+              ? t('food.review.perPortionOf', { n: Math.round(grams), unit })
+              : t('food.review.perPortion')
+        }
+        footer={valuesFooter}
       >
         {numberRow('calories', t('macro.calories'), t('unit.kcal'))}
         {numberRow('protein', t('macro.protein'), t('unit.g'))}

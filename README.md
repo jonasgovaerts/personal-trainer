@@ -90,6 +90,33 @@ npm run dev:coach   # http://localhost:5175
 
 `npm run build` type-checks and builds all three apps into `frontend/dist/{core,food,coach}`.
 
+## Food data
+
+Food lookups never depend on one external service:
+
+- **Barcodes** (`GET /api/nutrition/barcode?barcode=&lang=nl|en`): the `barcode_products` table first, else the Open Food Facts v2 API (5 s timeout). Every Open Food Facts hit is cached (`source = off`) and refreshed after 30 days; if a refresh fails the cached row is served. Products a user logged with a portion weight are stored per 100 g as `source = user` and are never overwritten by Open Food Facts.
+- **Text search** (`GET /api/nutrition/search?q=&lang=nl|en`): the user's own earlier foods, then NEVO, then Open Food Facts (Search-a-licious, falling back to the classic search; 4 s timeout) only when there are fewer than 8 local results. Matching uses `pg_trgm` when the database allows `CREATE EXTENSION pg_trgm`, otherwise plain `LIKE`.
+- **Labels** (`POST /api/nutrition/analyze?mode=label`): the vision model transcribes the printed per-100 g/ml values; nothing is estimated, unreadable values are reported in `missing`.
+
+Outbound requests to Open Food Facts send only the barcode or search words, with a generic `User-Agent: PersonalTrainer/1.0 (self-hosted)`.
+
+### NEVO (generic foods)
+
+NEVO is the Dutch food composition table from RIVM. Its licence is free but the file is not redistributed here: download the CSV from [nevo-online.rivm.nl](https://nevo-online.rivm.nl) yourself. The app must cite the source as **"NEVO online version 2025/9.0, RIVM, Bilthoven"** and may not charge users for the data.
+
+The importer finds columns by header (`NEVO-code`, `Voedingsmiddelnaam/Dutch food name`, `Engelse naam/Food name`, food group, and the component codes `ENERCC`, `ENERCJ`, `PROT`, `CHO`, `FAT`, `FIBT`, `SUGAR`, `NA`), accepts `|`, `;`, `,` or tab as delimiter, decimal commas, blank values and UTF-8 or Windows-1252. The import replaces the whole `nevo_foods` table and is idempotent.
+
+```bash
+# local, one-off
+go run ./cmd/food -import-nevo ~/Downloads/NEVO2025_v9.0.csv
+# or set NEVO_CSV=/path/to/file.csv and the food service imports it on start when it changed
+
+# Kubernetes: the data lives in Postgres, so the file only needs to exist during the import
+POD=$(kubectl -n personal-trainer get pod -l app=personal-trainer-food -o name | head -1)
+kubectl -n personal-trainer cp NEVO2025_v9.0.csv ${POD#pod/}:/tmp/nevo.csv
+kubectl -n personal-trainer exec $POD -- ./server -import-nevo /tmp/nevo.csv
+```
+
 ## Environment variables
 
 | Variable | Services | Description |
@@ -104,6 +131,7 @@ npm run dev:coach   # http://localhost:5175
 | `LLM_API_KEY` | core, food | Bearer token for the gateway (optional) |
 | `LLM_MODEL` | core, food | Model name (default `qwen4`); must support images for photo analysis |
 | `LLM_TIMEOUT` | core, food | Request timeout (default `180s`) |
+| `NEVO_CSV` | food | Optional path to the NEVO-online CSV. Imported in the background on start when the file changed since the last import (see [Food data](#food-data)) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL`, `APP_BASE_URL` | core | OIDC login |
 | `FOOD_INTERNAL_URL`, `COACH_INTERNAL_URL` | core | In-cluster URLs for the chat's daily summary (default: the public URLs) |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_USE_SSL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | core | Progress-photo storage (feature off when unset) |

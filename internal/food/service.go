@@ -1,5 +1,6 @@
-// Package food is the nutrition service: food log, saved meals, water, barcode and
-// text search (Open Food Facts) and AI photo analysis (Gemini).
+// Package food is the nutrition service: food log, saved meals, water, barcode
+// lookup (cached Open Food Facts), text search (own history, NEVO, Open Food Facts)
+// and AI photo analysis (internal/llm).
 package food
 
 import (

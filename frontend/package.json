@@ -16,10 +16,10 @@
     "lint": "eslint apps shared --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "barcode-detector": "3.2.5",
     "clsx": "^2.1.0",
     "date-fns": "^3.6.0",
     "framer-motion": "^11.0.8",
-    "html5-qrcode": "^2.3.8",
     "i18next": "^26.3.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.358.0",

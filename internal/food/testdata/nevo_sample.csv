@@ -1,0 +1,17 @@
+Voedingsmiddelgroep|Food group|NEVO-code|Voedingsmiddelnaam/Dutch food name|Engelse naam/Food name|Synoniem|Hoeveelheid/Quantity|Opmerking|ENERCJ|ENERCC|WATER|PROT|FAT|CHO|SUGAR|FIBT|NA
+||||||||kJ|kcal|g|g|g|g|g|g|mg
+Fruit|Fruit|90001|Banaan|Banana|Bananen|per 100g|TESTFIXTURE|371|88|74,9|1,2|0,3|20,1|17,1|1,9|1
+Fruit|Fruit|90002|Banaan gedroogd|Banana dried||per 100g|TESTFIXTURE|1450|346|15|3,9|1,8|78|47|9,9|3
+Vlees en gevogelte|Meat and poultry|90003|Kipfilet rauw|Chicken fillet raw||per 100g|TESTFIXTURE|449|106|75,5|23,4|1,4|0|0|0|61
+Vlees en gevogelte|Meat and poultry|90004|Kipfilet bereid|Chicken fillet prepared||per 100g|TESTFIXTURE|620|147|65|30,6|2,7|0|0|0|80
+Melk en melkproducten|Milk and milk products|90005|Skyr naturel|Skyr plain||per 100g|TESTFIXTURE|264|63|83|11,0|0,2|4|4|""|40
+Dranken (niet-alcoholisch)|Non-alcoholic beverages|90006|Sinaasappelsap|Orange juice||per 100g|TESTFIXTURE|188||88|0,6|0,1|10,3|9,1||1
+Vleeswaren|Meat products|90007|Paté|Pâté||per 100g|TESTFIXTURE|1280|309|55|12|28|2|0,5|0,4|700
+Graanproducten en bindmiddelen|Cereal products|90008|Havermout|Oat flakes||per 100g|TESTFIXTURE|1540|366|10|12,5|7|59|1|8,5|3
+Melk en melkproducten|Milk and milk products|90009|Melk halfvolle|Milk semi-skimmed||per 100g|TESTFIXTURE|196|47|89|3,5|1,5|4,7|4,7|0|43
+Eieren|Eggs|90010|Ei kippen- gekookt|Egg chicken boiled||per 100g|TESTFIXTURE|540|130|76|12,6|9|0,3|0,3|0|140
+Melk en melkproducten|Milk and milk products|90011|Yoghurtdrank|Yogurt drink|Drinkyoghurt|per 100g|TESTFIXTURE|250|60|85|2,9|0,9|9,8|9,5|0|40
+Flesvoeding en preparaten|Foods for special nutritional use|90012|Opvolgmelk Merk 2 p 100 ml|Follow-on milk brand 2 per 100 ml||per 100ml|TESTFIXTURE|276|66|88|1,3|3,3|7,9|5|0|20
+Suiker, snoep, zoet beleg en zoete sauzen|Sugar, sweets and sweet sauces|90013|Chocolade melk-|Chocolate milk|Melkchocolade|per 100g|TESTFIXTURE|2240|536|1|7,5|31|57|55|2|90
+Brood|Bread|90014|Bananenbrood|Banana bread||per 100g|TESTFIXTURE|1400|333|30|5|12|50|25|2|300
+Niet-alcoholische dranken|Non-alcoholic beverages|90015|Sap appel-|Juice apple|Appelsap/Sap van appels|per 100g|TESTFIXTURE|180|43|88|0,1|0|10|9,8|0|2

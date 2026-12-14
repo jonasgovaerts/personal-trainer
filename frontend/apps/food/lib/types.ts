@@ -35,10 +35,17 @@ export interface EntryInput extends Macros {
   timestamp: string
 }
 
-/** Open Food Facts / local cache result; values per 100 g or ml. */
+export type ProductSource = 'history' | 'nevo' | 'off' | 'user'
+
+/**
+ * A food from search, barcode lookup or a photo. Values are per 100 g/ml when
+ * `basis` is per100 (or missing, as older responses were); `serving` means they
+ * describe one whole logged portion of `serving_grams`.
+ */
 export interface Product {
   name?: string | null
   brand?: string | null
+  barcode?: string | null
   calories?: number
   protein?: number
   carbs?: number
@@ -46,7 +53,11 @@ export interface Product {
   fiber?: number
   image?: string | null
   type?: string
-  source?: string
+  source?: ProductSource | string
+  basis?: 'per100' | 'serving'
+  serving_grams?: number | null
+  /** Label photos: fields the model couldn't read (calories, protein, ...). */
+  missing?: string[] | null
 }
 
 export interface MealItem extends Macros {

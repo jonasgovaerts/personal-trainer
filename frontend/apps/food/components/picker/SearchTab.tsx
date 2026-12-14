@@ -2,30 +2,14 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Search, SearchX } from 'lucide-react'
 import { Button, Empty, Group, Spinner } from '@shared/ui'
-import { unitOf, asKind } from '../../lib/calc'
+import { unitOf } from '../../lib/calc'
 import { MacroLine } from '../MacroLine'
 import { food } from '../../lib/data'
 import { useFail } from '../../lib/hooks'
 import { SUGGESTIONS } from '../../lib/suggestions'
 import type { Entry, MealName, Product } from '../../lib/types'
-import type { Candidate } from './Review'
+import { fromProduct, type Candidate } from './candidate'
 import { ItemRow } from './ItemRow'
-
-export function fromProduct(p: Product, barcode?: string): Candidate {
-  return {
-    barcode,
-    name: p.name?.trim() || '',
-    brand: p.brand?.trim() || undefined,
-    image: p.image || undefined,
-    type: asKind(p.type),
-    basis: 'per100',
-    calories: Number(p.calories) || 0,
-    protein: Number(p.protein) || 0,
-    carbs: Number(p.carbs) || 0,
-    fat: Number(p.fat) || 0,
-    fiber: Number(p.fiber) || 0,
-  }
-}
 
 /** The three things most often logged for this meal, as they were last logged. */
 function frequent(history: Entry[], meal: MealName): Entry[] {
@@ -84,6 +68,8 @@ export function SearchTab({
       name: e.name,
       type: e.type,
       basis: 'total',
+      source: 'history',
+      servingGrams: e.portion_grams > 0 ? e.portion_grams : undefined,
       calories: e.calories,
       protein: e.protein,
       carbs: e.carbs,
@@ -126,17 +112,37 @@ export function SearchTab({
             {t('food.search.none')}
           </Empty>
         ) : (
-          <Group header={t('food.search.results', { count: results.length })} className="mb-0">
+          <Group
+            header={t('food.search.results', { count: results.length })}
+            footer={results.some((p) => p.source === 'nevo') ? t('food.search.nevoCredit') : undefined}
+            className="mb-0"
+          >
             {results.map((p, i) => {
               const c = fromProduct(p)
+              const source = c.source ? t(`food.source.${c.source}`) : undefined
               return (
                 <ItemRow
-                  key={`${p.name}-${i}`}
+                  key={`${c.source ?? ''}-${c.barcode ?? ''}-${p.name}-${i}`}
                   name={c.name || t('food.unnamed')}
-                  detail={c.brand}
+                  detail={
+                    c.brand && source ? (
+                      <>
+                        <span className="block truncate">{c.brand}</span>
+                        <span className="block text-footnote text-label3">{source}</span>
+                      </>
+                    ) : (
+                      c.brand || source
+                    )
+                  }
                   image={c.image}
                   kcal={c.calories}
-                  kcalNote={t('food.per100short', { unit: unitOf(c.type) })}
+                  kcalNote={
+                    c.basis === 'per100'
+                      ? t('food.per100short', { unit: unitOf(c.type) })
+                      : c.servingGrams
+                        ? t('food.perAmountShort', { n: Math.round(c.servingGrams), unit: unitOf(c.type) })
+                        : t('food.perPortionShort')
+                  }
                   onClick={() => onPick(c)}
                 />
               )
