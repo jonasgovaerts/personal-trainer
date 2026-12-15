@@ -115,6 +115,14 @@ func TestRequireAuth(t *testing.T) {
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
 		t.Errorf("page without session: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
+	for _, m := range []string{http.MethodGet, http.MethodHead} {
+		if rec := serve(m, "/apple-touch-icon.png", nil); rec.Code != http.StatusOK {
+			t.Errorf("%s icon without session: %d", m, rec.Code)
+		}
+	}
+	if rec := serve(http.MethodPost, "/icon.png", nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("POST to a static path without session: %d", rec.Code)
+	}
 	for _, p := range []string{"/api/meta", "/healthz", "/auth/login"} {
 		if rec := serve(http.MethodGet, p, nil); rec.Code != http.StatusOK {
 			t.Errorf("public %s: %d", p, rec.Code)

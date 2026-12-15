@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -131,7 +132,9 @@ func spaHandler(staticDir string) http.HandlerFunc {
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() {
 			// A missing hashed asset (an old chunk after a redeploy) must 404, not get
 			// index.html: the client then reloads once to pick up the new build.
-			if strings.HasPrefix(r.URL.Path, "/assets/") {
+			// The same goes for any other missing file (e.g. iOS probing
+			// /apple-touch-icon-precomposed.png): HTML under an image URL breaks icons.
+			if strings.HasPrefix(r.URL.Path, "/assets/") || path.Ext(r.URL.Path) != "" {
 				http.NotFound(w, r)
 				return
 			}

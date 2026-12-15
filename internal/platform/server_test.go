@@ -27,11 +27,18 @@ func TestSPAHandler(t *testing.T) {
 		{"/assets/app-old.js", "", "", http.StatusNotFound}, // stale chunk: 404, not index.html
 		{"/month", "index", "no-cache", http.StatusOK},      // client route: SPA fallback
 		{"/api/nope", "", "", http.StatusNotFound},
+		{"/apple-touch-icon-precomposed.png", "", "", http.StatusNotFound}, // missing file: 404, not HTML
 	}
 	rec := httptest.NewRecorder()
 	h(rec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
 	if ct := rec.Header().Get("Content-Type"); ct != "application/manifest+json" {
 		t.Errorf("manifest Content-Type %q", ct)
+	}
+
+	rec = httptest.NewRecorder()
+	h(rec, httptest.NewRequest(http.MethodHead, "/manifest.webmanifest", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("HEAD manifest: %d", rec.Code)
 	}
 
 	for _, c := range cases {
@@ -43,7 +50,7 @@ func TestSPAHandler(t *testing.T) {
 		if c.wantBody != "" && !strings.Contains(rec.Body.String(), c.wantBody) {
 			t.Errorf("%s: body %q, want %q", c.path, rec.Body.String(), c.wantBody)
 		}
-		if strings.Contains(rec.Body.String(), "<html>") && strings.HasPrefix(c.path, "/assets/") && c.wantCode == http.StatusNotFound {
+		if strings.Contains(rec.Body.String(), "<html>") && c.wantCode == http.StatusNotFound {
 			t.Errorf("%s: served index.html for a missing asset", c.path)
 		}
 		if c.wantCache != "" && !strings.Contains(rec.Header().Get("Cache-Control"), c.wantCache) {

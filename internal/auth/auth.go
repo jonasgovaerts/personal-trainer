@@ -158,15 +158,16 @@ func RequireAuth(publicPrefixes ...string) func(http.Handler) http.Handler {
 
 			data, ok := readSession(r)
 			if !ok {
+				// Static assets (bundles, manifest, home-screen icons) need no login.
+				// iOS and browsers fetch icons with GET or HEAD and often without cookies.
+				if (r.Method == http.MethodGet || r.Method == http.MethodHead) && isPublicStatic(r.URL.Path) {
+					next.ServeHTTP(w, r)
+					return
+				}
 				if strings.HasPrefix(r.URL.Path, "/api/") || r.Method != http.MethodGet {
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusUnauthorized)
 					json.NewEncoder(w).Encode(map[string]string{"error": "unauthenticated", "login_url": loginURL})
-					return
-				}
-				// Static assets don't need a login round-trip.
-				if isPublicStatic(r.URL.Path) {
-					next.ServeHTTP(w, r)
 					return
 				}
 				http.Redirect(w, r, loginURL+"?return_to="+url.QueryEscape(selfURL+r.URL.RequestURI()), http.StatusFound)
