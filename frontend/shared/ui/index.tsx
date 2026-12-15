@@ -15,7 +15,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useDragControls } from 'framer-motion'
+import { AnimatePresence, PresenceContext, motion, useDragControls } from 'framer-motion'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../cn'
@@ -923,24 +923,33 @@ export function Sheet({
               if (info.offset.y > 120 || info.velocity.y > 600) onClose()
             }}
           >
-            <div className="shrink-0 touch-none" onPointerDown={(e) => drag.start(e)}>
-              <div className="mx-auto mt-1.5 h-[5px] w-9 rounded-full bg-label3/60 sm:hidden" aria-hidden />
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 pb-1 pt-1 sm:pt-2">
-                <div>
-                  <IconButton label={t('common.close')} variant="gray" tone="secondary" onClick={onClose}>
-                    <X />
-                  </IconButton>
+            {/*
+              The content stays out of the sheet's exit. framer-motion 11's
+              usePresence never unregisters, so a layout/layoutId element (e.g.
+              Segmented's thumb) that unmounted while the sheet was open would
+              keep AnimatePresence waiting forever, leaving an invisible
+              backdrop over the page that swallows every tap.
+            */}
+            <PresenceContext.Provider value={null}>
+              <div className="shrink-0 touch-none" onPointerDown={(e) => drag.start(e)}>
+                <div className="mx-auto mt-1.5 h-[5px] w-9 rounded-full bg-label3/60 sm:hidden" aria-hidden />
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 pb-1 pt-1 sm:pt-2">
+                  <div>
+                    <IconButton label={t('common.close')} variant="gray" tone="secondary" onClick={onClose}>
+                      <X />
+                    </IconButton>
+                  </div>
+                  <h2 className="truncate text-center text-headline">{title}</h2>
+                  <div className="flex justify-end">{trailing}</div>
                 </div>
-                <h2 className="truncate text-center text-headline">{title}</h2>
-                <div className="flex justify-end">{trailing}</div>
               </div>
-            </div>
-            <div className="scroll-thin flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-2">{children}</div>
-            {footer && (
-              <div className="hairline-t flex shrink-0 flex-wrap items-center justify-end gap-2 bg-canvas px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                {footer}
-              </div>
-            )}
+              <div className="scroll-thin flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-2">{children}</div>
+              {footer && (
+                <div className="hairline-t flex shrink-0 flex-wrap items-center justify-end gap-2 bg-canvas px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  {footer}
+                </div>
+              )}
+            </PresenceContext.Provider>
           </motion.div>
         </div>
       )}
