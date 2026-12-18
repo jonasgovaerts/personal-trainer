@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '@shared/api'
-import type { Equipment, Exercise, Routine, Workout } from './types'
+import type { Equipment, Exercise, PlannedSession, Routine, Workout } from './types'
 
 // A tiny request cache so switching tabs doesn't refetch the 1,350-exercise list.
 // Keys are API paths; invalidate() drops entries after a write.
@@ -31,6 +31,9 @@ export const paths = {
   exercise: (id: number) => `/api/exercises/${id}`,
   routines: '/api/routines',
   history: '/api/workouts/history',
+  /** Planned sessions in [from, to], inclusive (YYYY-MM-DD). */
+  plan: (from: string, to: string) => `/api/plan?from=${from}&to=${to}`,
+  planSession: (id: number) => `/api/plan/${id}`,
 }
 
 export interface Loaded<T> {
@@ -79,6 +82,7 @@ export const useMyEquipment = () => useLoad<{ equipment_ids: number[] }>(paths.m
 export const useExercises = (all = false) => useLoad<Exercise[]>(paths.exercises(all))
 export const useRoutines = () => useLoad<Routine[]>(paths.routines)
 export const useHistory = () => useLoad<Workout[]>(paths.history)
+export const usePlan = (from: string, to: string) => useLoad<PlannedSession[]>(paths.plan(from, to))
 
 /** User-facing error text: the server's message when it sent one, else a translated fallback. */
 export function useErrorText() {

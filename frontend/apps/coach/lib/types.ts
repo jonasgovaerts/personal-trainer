@@ -64,3 +64,21 @@ export interface Workout {
   calories_burned: number
   logs: WorkoutLog[] | null
 }
+
+export type PlanSport = 'running' | 'cycling' | 'strength' | 'mobility' | 'rest'
+export type PlanIntensity = '' | 'easy' | 'moderate' | 'hard' | 'race'
+
+export interface PlannedSession {
+  id: number
+  user_id: number
+  /** YYYY-MM-DD. */
+  date: string
+  sport: PlanSport
+  title: string
+  duration_min: number
+  distance_km: number
+  intensity: string
+  notes: string
+  routine_id: number | null
+  completed: boolean
+}

@@ -1,7 +1,7 @@
 import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Backpack, BookOpen, ClipboardList, History as HistoryIcon, ListOrdered } from 'lucide-react'
+import { Backpack, BookOpen, CalendarDays, ClipboardList, History as HistoryIcon, ListOrdered } from 'lucide-react'
 import { AppShell } from '@shared/AppShell'
 import Plans from './pages/Plans'
 
@@ -10,6 +10,7 @@ const Builder = lazy(() => import('./pages/Builder'))
 const Gear = lazy(() => import('./pages/Gear'))
 const History = lazy(() => import('./pages/History'))
 const Library = lazy(() => import('./pages/Library'))
+const Schedule = lazy(() => import('./pages/Schedule'))
 const Session = lazy(() => import('./pages/Session'))
 
 export default function App() {
@@ -18,6 +19,7 @@ export default function App() {
     <AppShell
       app="coach"
       nav={[
+        { to: '/schedule', label: t('nav.schedule'), icon: <CalendarDays /> },
         { to: '/', label: t('nav.plans'), icon: <ClipboardList />, end: true },
         { to: '/library', label: t('nav.library'), icon: <BookOpen /> },
         { to: '/builder', label: t('nav.builder'), icon: <ListOrdered /> },
@@ -27,6 +29,7 @@ export default function App() {
     >
       <Routes>
         <Route path="/" element={<Plans />} />
+        <Route path="/schedule" element={<Schedule />} />
         <Route path="/library" element={<Library />} />
         <Route path="/library/:id" element={<Library />} />
         <Route path="/builder" element={<Builder />} />
