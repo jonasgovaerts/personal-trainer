@@ -54,12 +54,20 @@ func validatePlanRequest(req planRequest) string {
 
 func planRange(r *http.Request) (time.Time, time.Time, string) {
 	from := r.URL.Query().Get("from")
+	fromGiven := from != ""
 	if from == "" {
 		from = time.Now().Format("2006-01-02")
 	}
 	to := r.URL.Query().Get("to")
 	if to == "" {
-		to = time.Now().AddDate(0, 0, 6).Format("2006-01-02")
+		// Only "from" given: default to the start of the range, not today.
+		anchor := time.Now()
+		if fromGiven {
+			if f, err := time.Parse("2006-01-02", from); err == nil {
+				anchor = f
+			}
+		}
+		to = anchor.AddDate(0, 0, 6).Format("2006-01-02")
 	}
 	f, err := time.Parse("2006-01-02", from)
 	if err != nil {
@@ -194,9 +202,13 @@ func DeletePlanSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // planLine renders one planned session for the daily summary, e.g.
-// "running: Interval run, 50 min, 10.0 km, hard". Zero values are skipped.
+// "running: Interval run, 50 min, 10.0 km, hard". Empty parts are skipped;
+// a session with no parts renders as "running: session".
 func planLine(s PlannedSession) string {
-	parts := []string{strings.TrimSpace(s.Title)}
+	parts := []string{}
+	if title := strings.TrimSpace(s.Title); title != "" {
+		parts = append(parts, title)
+	}
 	if s.DurationMin > 0 {
 		parts = append(parts, strconv.Itoa(s.DurationMin)+" min")
 	}

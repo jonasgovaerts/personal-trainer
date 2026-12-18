@@ -44,7 +44,7 @@ const num = (s: string) => {
 function draftOf(s: PlannedSession | null, date: string): Draft {
   return {
     sport: s?.sport ?? 'running',
-    date: s?.date ?? date,
+    date: s ? s.date.slice(0, 10) : date,
     title: s?.title ?? '',
     duration: s && s.duration_min > 0 ? String(s.duration_min) : '',
     distance: s && s.distance_km > 0 ? String(s.distance_km) : '',
@@ -415,7 +415,7 @@ export function WeekView() {
   const toggle = (s: PlannedSession, completed: boolean) =>
     api.coach
       .put(paths.planSession(s.id), {
-        date: s.date,
+        date: s.date.slice(0, 10),
         sport: s.sport,
         title: s.title,
         duration_min: s.duration_min,

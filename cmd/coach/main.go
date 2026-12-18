@@ -16,6 +16,7 @@ func main() {
 
 	s := platform.NewServer("coach", urls)
 	coach.Routes(s, db)
-	s.Auth = auth.RequireAuth()
+	coach.RegisterMCPRoutes(s)
+	s.Auth = auth.RequireAuth("/mcp")
 	s.Run()
 }
