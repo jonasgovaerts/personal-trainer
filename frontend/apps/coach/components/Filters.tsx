@@ -24,7 +24,7 @@ export function FilterBar({
   const set = <K extends keyof ExerciseFilter>(k: K, val: ExerciseFilter[K]) => onChange({ ...filter, [k]: val })
   const parts = [...opts.parts].sort((a, b) => v.bodyPart(a).localeCompare(v.bodyPart(b)))
   const gear = [...opts.gear].sort((a, b) => v.gear(a).localeCompare(v.gear(b)))
-  const sources: Source[] = ['hockey', 'library', 'custom']
+  const sources: Source[] = ['sport', 'library', 'custom']
 
   return (
     <div className="space-y-3">

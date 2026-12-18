@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 /**
  * Filters the library client-side. Search matches the name, the anatomy (raw and
- * translated) and the hockey notes; every word must match somewhere.
+ * translated) and the sport notes; every word must match somewhere.
  */
 export function useFilteredExercises(list: Exercise[] | undefined, f: ExerciseFilter): Exercise[] {
   const v = useVocab()
@@ -35,7 +35,7 @@ export function useFilteredExercises(list: Exercise[] | undefined, f: ExerciseFi
             e.target,
             v.bodyPart(e.body_part),
             v.target(e.target),
-            e.hockey_benefit,
+            e.sport_benefit,
             ...(e.equipment ?? []).map((q) => v.gear(q)),
           ].join(' '),
         ),

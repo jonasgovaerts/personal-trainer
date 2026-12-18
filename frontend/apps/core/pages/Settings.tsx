@@ -119,7 +119,7 @@ export default function Settings({ onRerunSetup }: { onRerunSetup: () => void })
           <span className="min-w-0">
             <span className="block truncate text-title3 font-semibold">{name}</span>
             <span className="block truncate text-subhead text-label2">
-              {[t(`position.${profile.hockey_position}`, { defaultValue: profile.hockey_position }), age > 0 && t('settings.age', { count: age })]
+              {[t(`sport.${profile.primary_sport}`, { defaultValue: profile.primary_sport }), age > 0 && t('settings.age', { count: age })]
                 .filter(Boolean)
                 .join(', ')}
             </span>

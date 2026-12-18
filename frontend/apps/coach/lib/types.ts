@@ -1,6 +1,6 @@
 // Shapes returned by the coach service (internal/coach/models.go).
 
-export type Source = 'hockey' | 'library' | 'custom'
+export type Source = 'sport' | 'library' | 'custom'
 
 export interface Equipment {
   id: number
@@ -15,7 +15,7 @@ export interface Exercise {
   external_id?: string
   name: string
   description: string
-  hockey_benefit: string
+  sport_benefit: string
   body_part: string
   target: string
   secondary_muscles: string[] | null

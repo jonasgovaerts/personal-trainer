@@ -1,10 +1,10 @@
-# AI Implementation Guide: Ice Hockey Personal Trainer App
+# AI Implementation Guide: Personal Coach App
 
 ## 1. Project Overview
-This document serves as the master blueprint for an AI coding assistant to build an enterprise-grade, mobile-first web application. The app acts as a personal trainer specifically tailored for ice hockey players, acting as a single-user dashboard for both physical training and nutrition tracking.
+This document serves as the master blueprint for an AI coding assistant to build an enterprise-grade, mobile-first web application. The app acts as a personal trainer specifically tailored for runners and cyclists, acting as a single-user dashboard for both physical training and nutrition tracking.
 
 **Core Value Proposition:**
-1. Focuses on hockey-specific physical development (explosiveness, core stability, lower-body power).
+1. Focuses on running/cycling-specific physical development (explosiveness, core stability, lower-body power).
 2. Intelligently filters exercises and predefined workout routines based on the user's available home gym equipment.
 3. Tracks workout progress (sets, reps, weight) via an interactive stepper interface.
 4. Integrates a Gemini AI-powered Nutrition Tracker to estimate calories and macros from photos and barcodes.
@@ -29,10 +29,10 @@ This document serves as the master blueprint for an AI coding assistant to build
 * **Onboarding:** A multi-step setup wizard that captures Gender, Birth Date, Height, Current Weight, Target Weight, Activity Level, and Available Equipment.
 * **Dynamic Goals:** Uses the Mifflin-St Jeor equation to dynamically calculate BMR, TDEE, and personalized daily goals for Calories, Protein, Carbs, and Fat based on whether the user is cutting, maintaining, or bulking.
 
-### 3.2 Exercise Database & Equipment Filtering (Hockey-Specific)
+### 3.2 Exercise Database & Equipment Filtering (Running/Cycling-Specific)
 * **Intelligent Filtering:** The system must strictly filter available exercises by the user's selected equipment (using a `hasAny` logic: if an exercise supports Bodyweight OR Dumbbells, owning either unlocks it). "Bodyweight" is permanently assumed as available.
 * **Data Structure:** Each exercise includes:
-    * Name, Description, Hockey Benefit.
+    * Name, Description, Sport Benefit.
     * `VideoURL` (YouTube) and `ImageURL`.
     * Required Equipment.
 
@@ -73,7 +73,7 @@ type User struct {
 	GoalProtein    int         `json:"goal_protein"`
 	GoalCarbs      int         `json:"goal_carbs"`
 	GoalFat        int         `json:"goal_fat"`
-	HockeyPosition string      `json:"hockey_position" gorm:"size:50"`
+	PrimarySport  string      `json:"primary_sport" gorm:"size:50"`
 	CreatedAt      time.Time   `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
 	Equipment      []Equipment `json:"equipment,omitempty" gorm:"many2many:user_equipment;"`
 	Workouts       []Workout   `json:"workouts,omitempty"`
@@ -88,7 +88,7 @@ type Exercise struct {
 	ID            uint        `json:"id" gorm:"primarykey"`
 	Name          string      `json:"name" gorm:"not null;size:100"`
 	Description   string      `json:"description" gorm:"type:text"`
-	HockeyBenefit string      `json:"hockey_benefit" gorm:"type:text"`
+	SportBenefit  string      `json:"sport_benefit" gorm:"type:text"`
 	VideoURL      string      `json:"video_url" gorm:"size:255"`
 	ImageURL      string      `json:"image_url" gorm:"size:255"`
 	Equipment     []Equipment `json:"equipment,omitempty" gorm:"many2many:exercise_equipment;"`

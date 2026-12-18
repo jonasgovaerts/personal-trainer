@@ -146,7 +146,7 @@ export async function downloadReport({ month, entries, burned, profile, goals, t
   sectionTitle(t('food.report.profile'))
   facts([
     [t('food.report.name'), profile.name || profile.username || '-'],
-    [t('food.report.position'), profile.hockey_position || '-'],
+    [t('food.report.sport'), profile.primary_sport || '-'],
     [t('food.report.water'), `${fmtNum(goals.water)} ${t('unit.ml')}`],
     [t('macro.calories'), kcal(goals.calories)],
     [t('macro.protein'), g(goals.protein)],

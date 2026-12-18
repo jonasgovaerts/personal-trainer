@@ -274,7 +274,7 @@ function Live({
 
   const counterLabel = mode === 'circuit' ? t('session.round') : t('session.set')
   const counterOf = mode === 'circuit' ? rounds : item.sets.length
-  const video = item.exercise.source === 'hockey' && item.exercise.video_url
+  const video = item.exercise.source === 'sport' && item.exercise.video_url
 
   return (
     <div className="mx-auto max-w-5xl">

@@ -1,12 +1,12 @@
-# Personal Trainer
+# Personal Coach
 
-A training and nutrition tracker for ice hockey players, split into three apps that share one login:
+A training and nutrition tracker for runners and cyclists, split into three apps that share one login:
 
 | App | Host | What it does |
 | :--- | :--- | :--- |
 | **Core** (`cmd/core`) | personal-trainer.jonasg.be | Login (OIDC), profile and goals, body measurements, progress photos, Apple Health import, AI coach chat, progress charts |
 | **Food** (`cmd/food`) | food.jonasg.be | Food log, saved meals, water, barcode / search / AI photo analysis, monthly overview and PDF report |
-| **Coach** (`cmd/coach`) | coach.jonasg.be | Exercise library (1,300+ exercises plus hockey-specific ones), plans, builder, guided sessions, history, gear |
+| **Coach** (`cmd/coach`) | coach.jonasg.be | Exercise library (1,300+ exercises plus running/cycling-specific ones), plans, builder, guided sessions, history, gear |
 
 Food and Coach each work on their own; Core pulls a daily summary from both but degrades gracefully if either is down.
 
