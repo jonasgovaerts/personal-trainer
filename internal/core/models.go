@@ -20,7 +20,7 @@ type User struct {
 	GoalFat          int       `json:"goal_fat"`
 	GoalWaterML      int       `json:"goal_water_ml"`
 	HealthAPIKey     string    `json:"health_api_key,omitempty" gorm:"index;size:80"`
-	HockeyPosition   string    `json:"hockey_position" gorm:"size:50"`
+	PrimarySport     string    `json:"primary_sport" gorm:"size:20"`
 	LastWeightUpdate time.Time `json:"last_weight_update"`
 	CreatedAt        time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
 }

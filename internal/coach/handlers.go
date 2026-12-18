@@ -1,4 +1,4 @@
-// Package coach is the training service: equipment, the exercise library (hockey
+// Package coach is the training service: equipment, the exercise library (sport
 // set + 1,324 library exercises + custom), routines, workout sessions and history.
 package coach
 
@@ -138,7 +138,7 @@ func GetExercises(w http.ResponseWriter, r *http.Request) {
 	var exercises []Exercise
 	DB.Omit("steps").Preload("Equipment").
 		Where("user_id IS NULL OR user_id = ?", userID).
-		Order("CASE source WHEN 'hockey' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, name asc").
+		Order("CASE source WHEN 'sport' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, name asc").
 		Find(&exercises)
 
 	if all {
@@ -181,21 +181,21 @@ func GetExercise(w http.ResponseWriter, r *http.Request) {
 }
 
 type exerciseRequest struct {
-	Name          string   `json:"name"`
-	Description   string   `json:"description"`
-	HockeyBenefit string   `json:"hockey_benefit"`
-	BodyPart      string   `json:"body_part"`
-	Target        string   `json:"target"`
-	Steps         []string `json:"steps"`
-	VideoURL      string   `json:"video_url"`
-	ImageURL      string   `json:"image_url"`
-	EquipmentIDs  []uint   `json:"equipment_ids"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	SportBenefit string   `json:"sport_benefit"`
+	BodyPart     string   `json:"body_part"`
+	Target       string   `json:"target"`
+	Steps        []string `json:"steps"`
+	VideoURL     string   `json:"video_url"`
+	ImageURL     string   `json:"image_url"`
+	EquipmentIDs []uint   `json:"equipment_ids"`
 }
 
 func (req exerciseRequest) apply(ex *Exercise) {
 	ex.Name = req.Name
 	ex.Description = req.Description
-	ex.HockeyBenefit = req.HockeyBenefit
+	ex.SportBenefit = req.SportBenefit
 	ex.BodyPart = req.BodyPart
 	ex.Target = req.Target
 	ex.Steps = req.Steps

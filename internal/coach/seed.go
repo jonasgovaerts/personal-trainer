@@ -84,44 +84,27 @@ var libraryEquipment = map[string]string{
 	"tire":                 "strongman",
 }
 
-// hockeyAnatomy gives the hand-written exercises the same body part / target
+// sportAnatomy gives the hand-written exercises the same body part / target
 // vocabulary as the library so they filter together.
-var hockeyAnatomy = map[string][2]string{
-	"Bulgarian Split Squats":             {"upper legs", "quads"},
-	"Medicine Ball Rotational Throws":    {"waist", "abs"},
-	"Skater Jumps":                       {"upper legs", "glutes"},
-	"Cossack Squats":                     {"upper legs", "adductors"},
-	"Pallof Press":                       {"waist", "abs"},
-	"Goblet Squats":                      {"upper legs", "quads"},
-	"Plank met Shoulder Taps":            {"waist", "abs"},
-	"Single-Leg Romanian Deadlift (RDL)": {"upper legs", "hamstrings"},
-	"Glute Bridges":                      {"upper legs", "glutes"},
-	"Russian Twists":                     {"waist", "abs"},
-	"Pull-ups":                           {"back", "lats"},
-	"Dumbbell Rows":                      {"back", "upper back"},
-	"Push-ups":                           {"chest", "pectorals"},
-	"Lunges":                             {"upper legs", "quads"},
-	"Bicep Curls":                        {"upper arms", "biceps"},
-	"Deadbugs":                           {"waist", "abs"},
-	"Burpees":                            {"cardio", "cardiovascular system"},
-	"Overhead Press":                     {"shoulders", "delts"},
-	"Jump Squats":                        {"upper legs", "quads"},
+var sportAnatomy = map[string][2]string{
+	"Single-Leg Romanian Deadlift":       {"upper legs", "hamstrings"},
+	"Bulgarian Split Squat":              {"upper legs", "quads"},
+	"Step-Ups":                           {"upper legs", "quads"},
 	"Calf Raises":                        {"lower legs", "calves"},
-	"Tricep Dips":                        {"upper arms", "triceps"},
-	"Leg Raises":                         {"waist", "abs"},
-	"Plank":                              {"waist", "abs"},
-	"Barbell Back Squat":                 {"upper legs", "quads"},
-	"Kettlebell Swings":                  {"upper legs", "glutes"},
-	"Barbell Deadlift":                   {"upper legs", "glutes"},
-	"Dumbbell Bench Press":               {"chest", "pectorals"},
-	"Barbell Bent Over Row":              {"back", "upper back"},
-	"Kettlebell Clean & Press":           {"shoulders", "delts"},
+	"Glute Bridge / Hip Thrust":          {"upper legs", "glutes"},
+	"Copenhagen Plank":                   {"waist", "abs"},
+	"Side Plank":                         {"waist", "abs"},
+	"Dead Bug":                           {"waist", "abs"},
+	"Pallof Press":                       {"waist", "abs"},
+	"Clamshells met band":                {"upper legs", "glutes"},
+	"Hip Flexor Stretch (Lunge Stretch)": {"upper legs", "quads"},
+	"Lateral Band Walks":                 {"upper legs", "glutes"},
 }
 
-// Seed creates/updates equipment, the hockey set and the exercise library.
+// Seed creates/updates equipment, the sport set and the exercise library.
 func Seed(db *gorm.DB) {
 	eq := seedEquipment(db)
-	seedHockey(db, eq)
+	seedSport(db, eq)
 	seedLibrary(db, eq)
 	// Rows from before the split have no source yet.
 	db.Model(&Exercise{}).Where("user_id IS NOT NULL AND (source = '' OR source IS NULL)").Update("source", SourceCustom)
@@ -150,20 +133,20 @@ func seedEquipment(db *gorm.DB) map[string]Equipment {
 	return byKey
 }
 
-func seedHockey(db *gorm.DB, eq map[string]Equipment) {
-	for _, ex := range hockeyExercises(eq) {
-		ex.Source = SourceHockey
-		if a, ok := hockeyAnatomy[ex.Name]; ok {
+func seedSport(db *gorm.DB, eq map[string]Equipment) {
+	for _, ex := range sportExercises(eq) {
+		ex.Source = SourceSport
+		if a, ok := sportAnatomy[ex.Name]; ok {
 			ex.BodyPart, ex.Target = a[0], a[1]
 		}
 		var existing Exercise
-		if err := db.Where("name = ? AND user_id IS NULL AND (source = ? OR source = '' OR source IS NULL)", ex.Name, SourceHockey).First(&existing).Error; err != nil {
+		if err := db.Where("name = ? AND user_id IS NULL AND (source = ? OR source = '' OR source IS NULL)", ex.Name, SourceSport).First(&existing).Error; err != nil {
 			db.Create(&ex)
 			continue
 		}
-		existing.Source = SourceHockey
+		existing.Source = SourceSport
 		existing.Description = ex.Description
-		existing.HockeyBenefit = ex.HockeyBenefit
+		existing.SportBenefit = ex.SportBenefit
 		existing.VideoURL = ex.VideoURL
 		existing.ImageURL = ex.ImageURL
 		existing.BodyPart = ex.BodyPart

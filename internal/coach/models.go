@@ -4,7 +4,7 @@ import "time"
 
 // Exercise sources.
 const (
-	SourceHockey  = "hockey"  // hand-written hockey set (Dutch, with video)
+	SourceSport   = "sport"   // hand-written running/cycling set
 	SourceLibrary = "library" // hasaneyldrm/exercises-dataset
 	SourceCustom  = "custom"  // created by a user
 )
@@ -33,7 +33,7 @@ type exerciseEquipment struct {
 
 func (exerciseEquipment) TableName() string { return "exercise_equipment" }
 
-// Exercise is one movement. UserID is nil for global exercises (hockey + library)
+// Exercise is one movement. UserID is nil for global exercises (sport + library)
 // and set for a user's custom exercises.
 type Exercise struct {
 	ID               uint        `json:"id" gorm:"primarykey"`
@@ -42,7 +42,7 @@ type Exercise struct {
 	ExternalID       string      `json:"external_id,omitempty" gorm:"size:10;index"`
 	Name             string      `json:"name" gorm:"not null;size:150"`
 	Description      string      `json:"description" gorm:"type:text"`
-	HockeyBenefit    string      `json:"hockey_benefit" gorm:"type:text"`
+	SportBenefit     string      `json:"sport_benefit" gorm:"type:text"`
 	BodyPart         string      `json:"body_part" gorm:"size:30;index"`
 	Target           string      `json:"target" gorm:"size:50"`
 	SecondaryMuscles []string    `json:"secondary_muscles" gorm:"serializer:json;type:text"`

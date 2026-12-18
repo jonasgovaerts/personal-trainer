@@ -115,7 +115,7 @@ func progressContext(r *http.Request, user User) string {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Today's date: %s. The user is an ice hockey player (position: %s).\n", today, user.HockeyPosition)
+	fmt.Fprintf(&b, "Today's date: %s. The user is an endurance athlete focused on running and cycling (primary sport: %s).\n", today, user.PrimarySport)
 	fmt.Fprintf(&b, "Daily goals: %d kcal, protein %d g, carbs %d g, fat %d g.\n", user.GoalCalories, user.GoalProtein, user.GoalCarbs, user.GoalFat)
 	if foodOK {
 		net := food.Calories - burned
