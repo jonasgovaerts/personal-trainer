@@ -9,7 +9,8 @@ import { chartChrome, useChartColors } from '@shared/chart'
 import { fmtDate, fmtNum, parseDate } from '@shared/format'
 import { ActivityIndicator, Button, Card, Empty, Group, IconButton, IconTile, PageHeader, Row, Sheet, Spinner, Stat } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
-import { invalidate, paths, useErrorText, useHistory } from '../lib/data'
+import { ActivityHistory } from '../components/ActivityHistory'
+import { invalidate, paths, useActivities, useErrorText, useHistory } from '../lib/data'
 import { weekStats } from '../lib/start'
 import type { Workout, WorkoutLog } from '../lib/types'
 
@@ -73,6 +74,8 @@ export default function History() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const history = useHistory()
+  const activities = useActivities()
+  const hasActivities = (activities.data?.length ?? 0) > 0
   const [open, setOpen] = useState<number | null>(null)
 
   const months = useMemo(() => {
@@ -96,6 +99,9 @@ export default function History() {
     <>
       <PageHeader title={t('history.title')} actions={<ImportButton onDone={history.reload} />} />
 
+      {hasActivities && <ActivityHistory activities={activities.data ?? []} />}
+      {hasActivities && <h2 className="mb-3 text-title3 font-bold">{t('activity.strengthTitle')}</h2>}
+
       {history.loading && !history.data ? (
         <Spinner />
       ) : history.error ? (
@@ -109,6 +115,8 @@ export default function History() {
         >
           {t('history.loadErrorBody')}
         </Empty>
+      ) : months.length === 0 && hasActivities ? (
+        <p className="mb-6 text-subhead text-label2">{t('activity.noStrength')}</p>
       ) : months.length === 0 ? (
         <Empty
           icon={<HistoryIcon />}

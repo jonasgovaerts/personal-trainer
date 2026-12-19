@@ -10,8 +10,8 @@ import { cn } from '@shared/cn'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { Button, FieldRow, Group, IconButton, IconTile, Row, Segmented, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
-import { invalidate, paths, useErrorText, useEvents } from '../lib/data'
-import type { EventInput, EventSport, PlanPreview, PlanSessionDraft, TrainingEvent } from '../lib/types'
+import { fmtPace, invalidate, paths, useErrorText, useEvents, useTrainingSummary } from '../lib/data'
+import type { EventInput, EventSport, PlanPreview, PlanSessionDraft, TrainingEvent, TrainingSummary } from '../lib/types'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
 
@@ -249,6 +249,7 @@ function EventPlanSheet({ open, onClose, onSaved }: { open: boolean; onClose: ()
               )}
             </FieldRow>
           </Group>
+          <RecordedTraining />
           <Group header={t('event.trainingHeader')} footer={t('event.daysHint')}>
             <FieldRow label={t('event.volume')}>
               {(id, cls) => (
@@ -332,5 +333,63 @@ function PreviewWeeks({ preview }: { preview: PlanPreview }) {
         </Group>
       ))}
     </>
+  )
+}
+
+/** What the AI will start from: recorded runs and rides, and estimated pace zones. */
+function RecordedTraining() {
+  const { t } = useTranslation()
+  const summary = useTrainingSummary()
+  const ts: TrainingSummary | undefined = summary.data
+  if (!ts) return null
+  const r = ts.running
+  const c = ts.cycling
+  const none = r.sessions_26w === 0 && c.sessions_26w === 0
+  return (
+    <Group header={t('event.recorded')} footer={none ? undefined : t('event.recordedHint')}>
+      {none ? (
+        <Row title={t('event.recordedNone')} />
+      ) : (
+        <>
+          {r.sessions_26w > 0 && (
+            <Row
+              title={t('event.recordedRun', {
+                perWeek: fmtNum(r.per_week_8w, 1),
+                km: fmtNum(r.km_per_week_8w, 1),
+                longest: fmtNum(r.longest_8w_km || r.longest_26w_km, 1),
+                pace: fmtPace(r.typical_pace_sec_km),
+              })}
+            />
+          )}
+          {c.sessions_26w > 0 && (
+            <Row
+              title={
+                c.sessions_8w > 0
+                  ? t('event.recordedRide', { perWeek: fmtNum(c.per_week_8w, 1), km: fmtNum(c.km_per_week_8w, 1), speed: fmtNum(c.typical_speed_kmh ?? 0, 1) })
+                  : t('event.recordedRideBreak', {
+                      date: c.last_date ? fmtDate(parseDate(c.last_date), { day: 'numeric', month: 'short' }) : '–',
+                      longest: fmtNum(c.longest_26w_km, 0),
+                    })
+              }
+            />
+          )}
+          {ts.pace_zones.length > 0 && (
+            <div className="px-4 py-3">
+              <p className="mb-2 text-footnote text-label2">{t('event.zones', { from: ts.zones_from ?? '' })}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {ts.pace_zones.map((z) => (
+                  <div key={z.name} className="rounded-xl bg-fill/60 px-3 py-2">
+                    <span className="block text-footnote text-label2">{t(`event.zone.${z.name}`)}</span>
+                    <span className="num block text-subhead font-medium">
+                      {fmtPace(z.fast)}–{fmtPace(z.slow)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </Group>
   )
 }

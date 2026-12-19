@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/user/personal-trainer/internal/platform"
@@ -443,10 +444,11 @@ func mcpDailyBrief(args map[string]interface{}, user mcpUser, weight float64) (s
 			"fat_g":     user.GoalFat,
 			"water_ml":  user.GoalWaterML,
 		},
-		"eaten":           eaten,
-		"planned":         planOuts,
-		"upcoming_events": mcpUpcomingEvents(user.ID),
-		"done":            done,
+		"eaten":              eaten,
+		"planned":            planOuts,
+		"upcoming_events":    mcpUpcomingEvents(user.ID),
+		"running_pace_zones": mcpPaceZones(user.ID),
+		"done":               done,
 		"advice_inputs": map[string]interface{}{
 			"planned_training_kcal": plannedKcal + activeDone,
 			"suggested_calories":    suggested,
@@ -613,4 +615,16 @@ func mcpGenerateEventPlan(args map[string]interface{}, user mcpUser) (string, er
 		out["saved"], out["event_id"], out["sessions_saved"] = true, ev.ID, n
 	}
 	return mcpJSON(out)
+}
+
+// mcpPaceZones gives the estimated running pace zones as short strings, e.g.
+// "easy 5:24-5:57/km" (empty without recent outdoor runs).
+func mcpPaceZones(userID uint) []string {
+	now := time.Now()
+	ts := summarize(loadActivities(userID, now.AddDate(0, 0, -182)), now)
+	out := make([]string, 0, len(ts.PaceZones))
+	for _, z := range ts.PaceZones {
+		out = append(out, fmt.Sprintf("%s %s-%s", z.Name, strings.TrimSuffix(fmtPace(z.Fast), "/km"), fmtPace(z.Slow)))
+	}
+	return out
 }
