@@ -31,9 +31,9 @@ export function ExerciseDetail({ exercise: e, media = true }: { exercise: Exerci
   const v = useVocab()
   const steps = (e.steps ?? []).filter(Boolean)
   const secondary = (e.secondary_muscles ?? []).filter(Boolean)
-  const dutchText = e.source === 'hockey' && i18n.language !== 'nl'
+  const dutchText = e.source === 'sport' && i18n.language !== 'nl'
   const englishSteps = e.source === 'library' && i18n.language === 'nl'
-  const hasVideo = e.source === 'hockey' && !!youtubeId(e.video_url)
+  const hasVideo = e.source === 'sport' && !!youtubeId(e.video_url)
   const gear = e.equipment ?? []
 
   return (
@@ -60,9 +60,9 @@ export function ExerciseDetail({ exercise: e, media = true }: { exercise: Exerci
         <Fact label={t('detail.gear')}>{gear.length ? gear.map((q) => v.gear(q)).join(', ') : t('gear.bodyweight')}</Fact>
       </Group>
 
-      {e.hockey_benefit && (
+      {e.sport_benefit && (
         <Group header={t('detail.onIce')}>
-          <Prose>{e.hockey_benefit}</Prose>
+          <Prose>{e.sport_benefit}</Prose>
         </Group>
       )}
 
@@ -88,7 +88,7 @@ export function ExerciseDetail({ exercise: e, media = true }: { exercise: Exerci
         </Group>
       )}
 
-      {!steps.length && !e.description && !e.hockey_benefit && (
+      {!steps.length && !e.description && !e.sport_benefit && (
         <p className="px-4 text-footnote text-label2">{t('detail.noSteps')}</p>
       )}
     </div>

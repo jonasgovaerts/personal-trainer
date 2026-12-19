@@ -1,12 +1,12 @@
-# Personal Trainer
+# Personal Coach
 
-A training and nutrition tracker for ice hockey players, split into three apps that share one login:
+A training and nutrition tracker for runners and cyclists, split into three apps that share one login:
 
 | App | Host | What it does |
 | :--- | :--- | :--- |
 | **Core** (`cmd/core`) | personal-trainer.jonasg.be | Login (OIDC), profile and goals, body measurements, progress photos, Apple Health import, AI coach chat, progress charts |
 | **Food** (`cmd/food`) | food.jonasg.be | Food log, saved meals, water, barcode / search / AI photo analysis, monthly overview and PDF report |
-| **Coach** (`cmd/coach`) | coach.jonasg.be | Exercise library (1,300+ exercises plus hockey-specific ones), plans, builder, guided sessions, history, gear |
+| **Coach** (`cmd/coach`) | coach.jonasg.be | Exercise library (1,300+ exercises plus running/cycling-specific ones), plans, builder, guided sessions, history, gear |
 
 Food and Coach each work on their own; Core pulls a daily summary from both but degrades gracefully if either is down.
 
@@ -141,6 +141,18 @@ Secrets belong in a secrets manager (e.g. HashiCorp Vault) or, for the homelab, 
 ## Apple Health
 
 Core exposes `POST /api/health/ingest` for the Health Auto Export app. Generate a key under Settings → Apple Health and send it in the `X-API-Key` header. Keys in the URL are not accepted.
+
+## MCP server
+
+The coach service also speaks the Model Context Protocol ("Streamable HTTP", stateless JSON) so the Hermes agent can read the training data through the LiteLLM MCP gateway. It is for internal use only and must not be exposed publicly.
+
+- **Endpoint:** `POST /mcp` on coach (bearer auth; the endpoint returns 404 when `MCP_TOKEN` is empty, i.e. MCP is disabled).
+- **Environment:** `MCP_TOKEN` (bearer token required; MCP off when empty) and `MCP_USERNAME` (optional; which user row to act as, required when more than one user exists).
+- **Tools:**
+  - `get_daily_brief` — daily overview for one date: profile, goals, food eaten, planned training, completed activities, and a calorie budget suggestion.
+  - `get_planned_sessions` — planned training sessions in a date range (default: given start date or today, to +6 days) with an estimated calorie cost each.
+  - `add_planned_session` — add a planned session (running, cycling, strength, mobility or rest) for a date.
+  - `complete_planned_session` — mark a planned session as completed or not.
 
 ## Docker and deployment
 

@@ -209,13 +209,13 @@ interface PlanView {
   lacking: string[]
 }
 
-/** Index a list by lower-case name; a hockey entry wins over a same-named library one. */
+/** Index a list by lower-case name; a sport entry wins over a same-named library one. */
 function byName(list: Exercise[] | undefined) {
   const m = new Map<string, Exercise>()
   for (const e of list ?? []) {
     const k = e.name.toLowerCase()
     const prev = m.get(k)
-    if (!prev || (e.source === 'hockey' && prev.source !== 'hockey')) m.set(k, e)
+    if (!prev || (e.source === 'sport' && prev.source !== 'sport')) m.set(k, e)
   }
   return m
 }

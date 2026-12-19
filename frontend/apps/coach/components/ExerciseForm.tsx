@@ -14,7 +14,7 @@ interface FormState {
   body_part: string
   target: string
   description: string
-  hockey_benefit: string
+  sport_benefit: string
   steps: string
   video_url: string
   equipment_ids: number[]
@@ -25,7 +25,7 @@ const blank: FormState = {
   body_part: '',
   target: '',
   description: '',
-  hockey_benefit: '',
+  sport_benefit: '',
   steps: '',
   video_url: '',
   equipment_ids: [],
@@ -64,7 +64,7 @@ export function ExerciseForm({
             body_part: exercise.body_part ?? '',
             target: exercise.target ?? '',
             description: exercise.description ?? '',
-            hockey_benefit: exercise.hockey_benefit ?? '',
+            sport_benefit: exercise.sport_benefit ?? '',
             steps: (exercise.steps ?? []).join('\n'),
             video_url: exercise.video_url ?? '',
             equipment_ids: (exercise.equipment ?? []).map((q) => q.id),
@@ -85,7 +85,7 @@ export function ExerciseForm({
       body_part: f.body_part,
       target: f.target,
       description: f.description.trim(),
-      hockey_benefit: f.hockey_benefit.trim(),
+      sport_benefit: f.sport_benefit.trim(),
       steps: f.steps
         .split('\n')
         .map((s) => s.trim())
@@ -195,8 +195,8 @@ export function ExerciseForm({
             aria-label={t('form.benefit')}
             rows={2}
             className={area}
-            value={f.hockey_benefit}
-            onChange={(ev) => set('hockey_benefit', ev.target.value)}
+            value={f.sport_benefit}
+            onChange={(ev) => set('sport_benefit', ev.target.value)}
             placeholder={t('form.benefitPlaceholder')}
           />
         </Group>

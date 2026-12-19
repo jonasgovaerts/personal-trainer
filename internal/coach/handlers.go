@@ -1,4 +1,4 @@
-// Package coach is the training service: equipment, the exercise library (hockey
+// Package coach is the training service: equipment, the exercise library (sport
 // set + 1,324 library exercises + custom), routines, workout sessions and history.
 package coach
 
@@ -53,6 +53,11 @@ func Routes(s *platform.Server, db *gorm.DB) {
 	m.HandleFunc("GET /api/workouts/history", GetWorkoutHistory)
 	m.HandleFunc("PUT /api/workouts/{id}", UpdateWorkout)
 	m.HandleFunc("DELETE /api/workouts/{id}", DeleteWorkout)
+
+	m.HandleFunc("GET /api/plan", GetPlan)
+	m.HandleFunc("POST /api/plan", CreatePlanSession)
+	m.HandleFunc("PUT /api/plan/{id}", UpdatePlanSession)
+	m.HandleFunc("DELETE /api/plan/{id}", DeletePlanSession)
 
 	m.HandleFunc("GET /api/summary/today", GetDailySummary)
 }
@@ -138,7 +143,7 @@ func GetExercises(w http.ResponseWriter, r *http.Request) {
 	var exercises []Exercise
 	DB.Omit("steps").Preload("Equipment").
 		Where("user_id IS NULL OR user_id = ?", userID).
-		Order("CASE source WHEN 'hockey' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, name asc").
+		Order("CASE source WHEN 'sport' THEN 0 WHEN 'custom' THEN 1 ELSE 2 END, name asc").
 		Find(&exercises)
 
 	if all {
@@ -181,21 +186,21 @@ func GetExercise(w http.ResponseWriter, r *http.Request) {
 }
 
 type exerciseRequest struct {
-	Name          string   `json:"name"`
-	Description   string   `json:"description"`
-	HockeyBenefit string   `json:"hockey_benefit"`
-	BodyPart      string   `json:"body_part"`
-	Target        string   `json:"target"`
-	Steps         []string `json:"steps"`
-	VideoURL      string   `json:"video_url"`
-	ImageURL      string   `json:"image_url"`
-	EquipmentIDs  []uint   `json:"equipment_ids"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	SportBenefit string   `json:"sport_benefit"`
+	BodyPart     string   `json:"body_part"`
+	Target       string   `json:"target"`
+	Steps        []string `json:"steps"`
+	VideoURL     string   `json:"video_url"`
+	ImageURL     string   `json:"image_url"`
+	EquipmentIDs []uint   `json:"equipment_ids"`
 }
 
 func (req exerciseRequest) apply(ex *Exercise) {
 	ex.Name = req.Name
 	ex.Description = req.Description
-	ex.HockeyBenefit = req.HockeyBenefit
+	ex.SportBenefit = req.SportBenefit
 	ex.BodyPart = req.BodyPart
 	ex.Target = req.Target
 	ex.Steps = req.Steps
@@ -422,41 +427,4 @@ func DeleteWorkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]string{"message": "Session deleted"})
-}
-
-// GetDailySummary returns one day's training (default today). Core's AI coach
-// uses it for context.
-func GetDailySummary(w http.ResponseWriter, r *http.Request) {
-	date := r.URL.Query().Get("date")
-	if _, err := time.Parse("2006-01-02", date); err != nil {
-		date = time.Now().Format("2006-01-02")
-	}
-	var workouts []Workout
-	DB.Preload("Logs.Exercise", func(tx *gorm.DB) *gorm.DB { return tx.Select("id", "name") }).
-		Where("user_id = ? AND DATE(date) = ?", GetCurrentUser(r).ID, date).Find(&workouts)
-
-	out := struct {
-		Date           string   `json:"date"`
-		CaloriesBurned int      `json:"calories_burned"`
-		Workouts       []string `json:"workouts"`
-	}{Date: date, Workouts: []string{}}
-	for _, wo := range workouts {
-		out.CaloriesBurned += wo.CaloriesBurned
-		names := map[string]bool{}
-		desc := wo.Notes
-		for _, l := range wo.Logs {
-			if !names[l.Exercise.Name] {
-				names[l.Exercise.Name] = true
-				if desc != "" {
-					desc += ", "
-				}
-				desc += l.Exercise.Name
-			}
-		}
-		if desc == "" {
-			desc = "session"
-		}
-		out.Workouts = append(out.Workouts, desc)
-	}
-	respondJSON(w, http.StatusOK, out)
 }

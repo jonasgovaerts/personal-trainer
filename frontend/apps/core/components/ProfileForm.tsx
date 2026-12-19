@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronsUpDown } from 'lucide-react'
 import { FieldRow, Group, Segmented } from '@shared/ui'
 import { CheckRow } from './bits'
-import { ACTIVITY_LEVELS, POSITIONS } from '../lib/goals'
+import { ACTIVITY_LEVELS, SPORTS } from '../lib/goals'
 
 export interface ProfileDraft {
   name: string
@@ -13,7 +13,7 @@ export interface ProfileDraft {
   current_weight: string
   target_weight: string
   activity_level: string
-  hockey_position: string
+  primary_sport: string
 }
 
 export function draftFrom(p: {
@@ -24,7 +24,7 @@ export function draftFrom(p: {
   current_weight: number
   target_weight: number
   activity_level: string
-  hockey_position: string
+  primary_sport: string
 }): ProfileDraft {
   return {
     name: p.name || '',
@@ -34,7 +34,7 @@ export function draftFrom(p: {
     current_weight: p.current_weight ? String(p.current_weight) : '',
     target_weight: p.target_weight ? String(p.target_weight) : '',
     activity_level: p.activity_level || '1.375',
-    hockey_position: p.hockey_position || 'Aanvaller',
+    primary_sport: p.primary_sport || 'both',
   }
 }
 
@@ -48,7 +48,7 @@ export function bodyFrom(d: ProfileDraft) {
     current_weight: current,
     target_weight: parseFloat(d.target_weight) || current,
     activity_level: d.activity_level,
-    hockey_position: d.hockey_position,
+    primary_sport: d.primary_sport,
   }
 }
 
@@ -158,16 +158,16 @@ export function ProfileForm({
               />
             )}
           </FieldRow>
-          <FieldRow label={t('profile.position')}>
+          <FieldRow label={t('profile.sport')}>
             {(id, cls) => (
-              <ValueSelect id={id} className={cls} value={value.hockey_position} onChange={set('hockey_position')}>
-                {POSITIONS.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`position.${p}`)}
+              <ValueSelect id={id} className={cls} value={value.primary_sport} onChange={set('primary_sport')}>
+                {SPORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`sport.${s}`)}
                   </option>
                 ))}
-                {!POSITIONS.includes(value.hockey_position as (typeof POSITIONS)[number]) && (
-                  <option value={value.hockey_position}>{value.hockey_position}</option>
+                {!SPORTS.includes(value.primary_sport as (typeof SPORTS)[number]) && (
+                  <option value={value.primary_sport}>{value.primary_sport}</option>
                 )}
               </ValueSelect>
             )}

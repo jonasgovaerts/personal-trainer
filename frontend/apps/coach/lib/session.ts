@@ -12,7 +12,7 @@ export interface SessionExercise {
   body_part: string
   target: string
   description: string
-  hockey_benefit: string
+  sport_benefit: string
   video_url: string
   /** Older stored sessions predate this field. */
   image_url?: string
@@ -99,7 +99,7 @@ function slim(e: Exercise): SessionExercise {
     body_part: e.body_part,
     target: e.target,
     description: e.description,
-    hockey_benefit: e.hockey_benefit,
+    sport_benefit: e.sport_benefit,
     video_url: e.video_url,
     image_url: e.image_url,
   }

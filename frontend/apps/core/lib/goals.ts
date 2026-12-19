@@ -18,7 +18,7 @@ export interface Goals {
 }
 
 export const ACTIVITY_LEVELS = ['1.2', '1.375', '1.55', '1.725', '1.9'] as const
-export const POSITIONS = ['Aanvaller', 'Verdediger', 'Doelman'] as const
+export const SPORTS = ['running', 'cycling', 'both'] as const
 
 export function ageFrom(birthDate: string): number {
   if (!birthDate) return 30

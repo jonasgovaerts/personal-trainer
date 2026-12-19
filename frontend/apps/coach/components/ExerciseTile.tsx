@@ -6,7 +6,7 @@ import type { Exercise } from '../lib/types'
 import { useVocab } from '../lib/vocab'
 import { BodyGlyph } from './BodyGlyph'
 
-/** "Hockey" or "Mine" capsule; library exercises get none. */
+/** "Run & bike" or "Mine" capsule; library exercises get none. */
 export function SourceTag({ source, className }: { source: Exercise['source']; className?: string }) {
   const { t } = useTranslation()
   if (source === 'library') return null

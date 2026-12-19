@@ -4,7 +4,7 @@ import "time"
 
 // Exercise sources.
 const (
-	SourceHockey  = "hockey"  // hand-written hockey set (Dutch, with video)
+	SourceSport   = "sport"   // hand-written running/cycling set
 	SourceLibrary = "library" // hasaneyldrm/exercises-dataset
 	SourceCustom  = "custom"  // created by a user
 )
@@ -33,7 +33,7 @@ type exerciseEquipment struct {
 
 func (exerciseEquipment) TableName() string { return "exercise_equipment" }
 
-// Exercise is one movement. UserID is nil for global exercises (hockey + library)
+// Exercise is one movement. UserID is nil for global exercises (sport + library)
 // and set for a user's custom exercises.
 type Exercise struct {
 	ID               uint        `json:"id" gorm:"primarykey"`
@@ -42,7 +42,7 @@ type Exercise struct {
 	ExternalID       string      `json:"external_id,omitempty" gorm:"size:10;index"`
 	Name             string      `json:"name" gorm:"not null;size:150"`
 	Description      string      `json:"description" gorm:"type:text"`
-	HockeyBenefit    string      `json:"hockey_benefit" gorm:"type:text"`
+	SportBenefit     string      `json:"sport_benefit" gorm:"type:text"`
 	BodyPart         string      `json:"body_part" gorm:"size:30;index"`
 	Target           string      `json:"target" gorm:"size:50"`
 	SecondaryMuscles []string    `json:"secondary_muscles" gorm:"serializer:json;type:text"`
@@ -95,6 +95,25 @@ type WorkoutLog struct {
 	Completed  bool     `json:"completed" gorm:"default:false"`
 }
 
+// PlannedSession is a training session planned for a date: a run, a ride,
+// strength, mobility or rest. RoutineID optionally links a strength routine.
+// EstimatedKcal is computed on read (MET * weight * duration), never stored.
+type PlannedSession struct {
+	ID            uint      `json:"id" gorm:"primarykey"`
+	UserID        uint      `json:"user_id" gorm:"index"`
+	Date          time.Time `json:"date" gorm:"type:date;index"`
+	Sport         string    `json:"sport" gorm:"size:20"` // running, cycling, strength, mobility, rest
+	Title         string    `json:"title" gorm:"size:100"`
+	DurationMin   int       `json:"duration_min"`
+	DistanceKM    float64   `json:"distance_km"`
+	Intensity     string    `json:"intensity" gorm:"size:20"` // easy, moderate, hard, race
+	Notes         string    `json:"notes" gorm:"type:text"`
+	RoutineID     *uint     `json:"routine_id,omitempty"`
+	Completed     bool      `json:"completed"`
+	CreatedAt     time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
+	EstimatedKcal int       `json:"estimated_kcal" gorm:"-"`
+}
+
 // Meta is a small key/value table for coach bookkeeping (e.g. the seeded library hash).
 type Meta struct {
 	Key   string `gorm:"primaryKey;size:50"`
@@ -106,5 +125,5 @@ func (Meta) TableName() string { return "coach_meta" }
 // Models lists the tables coach migrates.
 var Models = []interface{}{
 	&Equipment{}, &UserEquipment{}, &Exercise{}, &WorkoutRoutine{}, &RoutineExercise{},
-	&Workout{}, &WorkoutLog{}, &Meta{},
+	&Workout{}, &WorkoutLog{}, &PlannedSession{}, &Meta{},
 }

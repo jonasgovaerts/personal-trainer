@@ -1,6 +1,6 @@
 // Shapes returned by the coach service (internal/coach/models.go).
 
-export type Source = 'hockey' | 'library' | 'custom'
+export type Source = 'sport' | 'library' | 'custom'
 
 export interface Equipment {
   id: number
@@ -15,7 +15,7 @@ export interface Exercise {
   external_id?: string
   name: string
   description: string
-  hockey_benefit: string
+  sport_benefit: string
   body_part: string
   target: string
   secondary_muscles: string[] | null
@@ -63,4 +63,22 @@ export interface Workout {
   notes: string
   calories_burned: number
   logs: WorkoutLog[] | null
+}
+
+export type PlanSport = 'running' | 'cycling' | 'strength' | 'mobility' | 'rest'
+export type PlanIntensity = '' | 'easy' | 'moderate' | 'hard' | 'race'
+
+export interface PlannedSession {
+  id: number
+  user_id: number
+  /** YYYY-MM-DD. */
+  date: string
+  sport: PlanSport
+  title: string
+  duration_min: number
+  distance_km: number
+  intensity: string
+  notes: string
+  routine_id: number | null
+  completed: boolean
 }

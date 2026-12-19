@@ -19,7 +19,7 @@ export interface Profile {
   goal_fat: number
   goal_water_ml: number
   health_api_key?: string
-  hockey_position: string
+  primary_sport: string
   last_weight_update: string
   created_at: string
 }

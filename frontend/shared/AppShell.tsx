@@ -44,7 +44,7 @@ export function AppShell({ app, nav, children }: { app: Service; nav: NavItem[];
   const [accountOpen, setAccountOpen] = useState(false)
 
   useEffect(() => {
-    document.title = `${t(`app.${app}`)} – Personal Trainer`
+    document.title = `${t(`app.${app}`)} – Personal Coach`
   }, [app, t])
 
   const avatar = <Avatar onClick={() => setAccountOpen(true)} />
@@ -187,7 +187,7 @@ function AccountSheet({ app, open, onClose }: { app: Service; open: boolean; onC
       <div className="mb-7 flex flex-col items-center pt-2 text-center">
         <Avatar size={72} />
         <p className="mt-3 text-title2 font-bold">{name}</p>
-        {profile.hockey_position && <p className="text-subhead text-label2">{profile.hockey_position}</p>}
+        {profile.primary_sport && <p className="text-subhead text-label2">{t(`sport.${profile.primary_sport}`, { defaultValue: profile.primary_sport })}</p>}
       </div>
 
       <Group header={t('shell.apps')}>

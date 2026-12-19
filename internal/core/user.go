@@ -32,14 +32,14 @@ func ProvisionUser(username, name string) (uint, error) {
 		return 0, err
 	}
 	user = User{
-		Username:       username,
-		Name:           name,
-		GoalCalories:   2500,
-		GoalProtein:    150,
-		GoalCarbs:      250,
-		GoalFat:        80,
-		GoalWaterML:    2500,
-		HockeyPosition: "Aanvaller",
+		Username:     username,
+		Name:         name,
+		GoalCalories: 2500,
+		GoalProtein:  150,
+		GoalCarbs:    250,
+		GoalFat:      80,
+		GoalWaterML:  2500,
+		PrimarySport: "both",
 	}
 	if err := DB.Create(&user).Error; err != nil {
 		return 0, err
@@ -89,8 +89,11 @@ func UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	user.GoalProtein = req.GoalProtein
 	user.GoalCarbs = req.GoalCarbs
 	user.GoalFat = req.GoalFat
-	if req.HockeyPosition != "" {
-		user.HockeyPosition = req.HockeyPosition
+	if req.PrimarySport != "" {
+		switch req.PrimarySport {
+		case "running", "cycling", "both":
+			user.PrimarySport = req.PrimarySport
+		}
 	}
 	if req.GoalWaterML > 0 {
 		user.GoalWaterML = req.GoalWaterML
