@@ -114,7 +114,7 @@ export default function History() {
           icon={<HistoryIcon />}
           title={t('history.emptyTitle')}
           action={
-            <Button variant="tinted" onClick={() => navigate('/')}>
+            <Button variant="tinted" onClick={() => navigate('/plans')}>
               {t('history.emptyAction')}
             </Button>
           }
