@@ -147,7 +147,9 @@ Core exposes `POST /api/health/ingest` for the Health Auto Export app. Generate 
 
 On the Schedule page, *Plan for an event* asks for the event (name, date, running, cycling or run + bike, distance, goal), the current training and the available days, and lets the AI (`LLM_*`, same gateway as the other AI features) write a periodised plan up to the event (at most the last 20 weeks). The server turns the AI's weekdays into dates, drops sessions on unavailable days, before the start or on/after the event day, validates each session like a manual one, and always adds the event itself as a `race` session on the event date. A run + bike event (`multisport`, e.g. a duathlon; put the legs in the goal) gets both sports every week, sessions sized to the legs, and brick workouts as one `multisport` session (ride straight into a run). The plan is a preview until saved; saved sessions are normal planned sessions linked to the event (`event_id`). Deleting an event removes its sessions that are not done yet and keeps completed ones.
 
-API: `GET /api/events`, `POST /api/events/preview` (generate, nothing stored), `POST /api/events` (event + sessions), `DELETE /api/events/{id}`.
+Plans start from the recorded training: coach reads core's Apple Health workouts (`health_activities`, read-only) and gives the AI the last 8 weeks and 6 months per sport, a computed week-1 volume (recent volume + 30 %, at least 3.5 km per run / 20 km per ride, at most the best week of 6 months) and estimated running pace zones. The zones come from the fastest outdoor run of 4.5-15 km in the last 120 days, used as 5-10 km race pace (easy 1.18-1.30x, steady 1.09-1.15x, tempo 1.03-1.07x, intervals 0.96-1.00x); training runs are rarely all-out, so they err on the slow side.
+
+API: `GET /api/events`, `POST /api/events/preview` (generate, nothing stored), `POST /api/events` (event + sessions), `DELETE /api/events/{id}`. `GET /api/activities?days=` lists the Apple Health workouts (History page), `GET /api/training-summary` the summary and pace zones.
 
 ## MCP server
 
@@ -162,7 +164,7 @@ The coach service also speaks the Model Context Protocol ("Streamable HTTP", sta
   - `complete_planned_session` — mark a planned session as completed or not.
   - `generate_event_plan` — let the AI write a multi-week running or cycling plan towards an event (name, date, sport, distance, goal, current volume, sessions per week, available days). Returns a compact week-by-week proposal; `save: true` stores the event and its sessions. Takes about a minute.
 
-  `get_daily_brief` also lists upcoming events with days to go and plan progress.
+  `get_daily_brief` also lists upcoming events with days to go and plan progress, and the estimated running pace zones.
 
 ## Docker and deployment
 

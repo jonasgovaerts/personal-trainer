@@ -131,3 +131,41 @@ export interface TrainingEvent {
   sessions_done: number
   days_to_go: number
 }
+
+/** An Apple Health workout (internal/coach/activities.go activityOut). */
+export interface Activity {
+  id: number
+  name: string
+  kind: 'running' | 'cycling' | 'swimming' | 'walking' | 'strength' | 'other'
+  start: string
+  duration_sec: number
+  distance_km: number
+  kcal: number
+  avg_hr: number
+  max_hr: number
+  pace_sec_km?: number
+  speed_kmh?: number
+}
+
+export interface SportSummary {
+  sessions_8w: number
+  per_week_8w: number
+  km_per_week_8w: number
+  km_per_week_4w: number
+  longest_8w_km: number
+  longest_26w_km: number
+  peak_week_km_26w: number
+  typical_pace_sec_km?: number
+  typical_speed_kmh?: number
+  last_date?: string
+  sessions_26w: number
+}
+
+/** Recorded training and estimated running pace zones (seconds per km). */
+export interface TrainingSummary {
+  running: SportSummary
+  cycling: SportSummary
+  other_sessions_8w: number
+  pace_zones: { name: 'easy' | 'steady' | 'tempo' | 'interval'; fast: number; slow: number }[]
+  zones_from?: string
+}

@@ -42,6 +42,7 @@ func (mcpNutritionLog) TableName() string { return "nutrition_logs" }
 
 // mcpHealthActivity mirrors core's HealthActivity (internal/core/models.go).
 type mcpHealthActivity struct {
+	ID               uint
 	UserID           uint
 	Name             string
 	Start            time.Time
@@ -49,6 +50,7 @@ type mcpHealthActivity struct {
 	ActiveEnergyKcal float64
 	DistanceKM       float64
 	AvgHeartRate     int
+	MaxHeartRate     int
 }
 
 func (mcpHealthActivity) TableName() string { return "health_activities" }

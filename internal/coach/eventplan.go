@@ -177,7 +177,7 @@ func validateEventInput(in *eventInput, today time.Time) (planWindow, error) {
 }
 
 // buildPlanPrompt writes the instructions for the LLM.
-func buildPlanPrompt(in eventInput, w planWindow, profile string) (system, user string) {
+func buildPlanPrompt(in eventInput, w planWindow, profile, training string) (system, user string) {
 	lang := "Dutch"
 	if in.Language == "en" {
 		lang = "English"
@@ -211,6 +211,7 @@ func buildPlanPrompt(in eventInput, w planWindow, profile string) (system, user 
 	if profile != "" {
 		fmt.Fprintf(&b, "Athlete: %s\n", profile)
 	}
+	b.WriteString(training)
 	fmt.Fprintf(&b, "Sessions per week: about %d. Available days: %s (never plan on other days).\n", in.SessionsPerWeek, strings.Join(days, ", "))
 	fmt.Fprintf(&b, "Week 1 starts on %s; in week 1 only plan from %s onwards.\n",
 		w.FirstMonth.Format("2006-01-02"), weekdays[(int(w.Start.Weekday())+6)%7])
@@ -414,7 +415,10 @@ func generateEventPlan(ctx context.Context, userID uint, in eventInput) (planPre
 	if !llm.Configured() {
 		return planPreview{}, errors.New("AI is not configured (LLM_BASE_URL)")
 	}
-	system, user := buildPlanPrompt(in, w, athleteProfile(userID))
+	now := time.Now()
+	ts := summarize(loadActivities(userID, now.AddDate(0, 0, -182)), now)
+	training := ts.promptText() + ts.volumeText(in.Sport, in.SessionsPerWeek)
+	system, user := buildPlanPrompt(in, w, athleteProfile(userID), training)
 	text, err := llm.Complete(ctx, llm.Request{System: system, Parts: []llm.Part{llm.Text(user)}, JSON: true,
 		ReasoningEffort: planReasoning(), Timeout: planGenTimeout})
 	if err != nil {

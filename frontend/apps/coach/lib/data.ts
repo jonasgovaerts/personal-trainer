@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '@shared/api'
-import type { Equipment, Exercise, PlannedSession, Routine, TrainingEvent, Workout } from './types'
+import type { Activity, Equipment, Exercise, PlannedSession, Routine, TrainingEvent, TrainingSummary, Workout } from './types'
 
 // A tiny request cache so switching tabs doesn't refetch the 1,350-exercise list.
 // Keys are API paths; invalidate() drops entries after a write.
@@ -37,6 +37,8 @@ export const paths = {
   events: '/api/events',
   event: (id: number) => `/api/events/${id}`,
   eventPreview: '/api/events/preview',
+  activities: (days: number) => `/api/activities?days=${days}`,
+  trainingSummary: '/api/training-summary',
 }
 
 export interface Loaded<T> {
@@ -87,6 +89,11 @@ export const useRoutines = () => useLoad<Routine[]>(paths.routines)
 export const useHistory = () => useLoad<Workout[]>(paths.history)
 export const usePlan = (from: string, to: string) => useLoad<PlannedSession[]>(paths.plan(from, to))
 export const useEvents = () => useLoad<TrainingEvent[]>(paths.events)
+export const useActivities = (days = 180) => useLoad<Activity[]>(paths.activities(days))
+export const useTrainingSummary = () => useLoad<TrainingSummary>(paths.trainingSummary)
+
+/** 5:31 for 331 seconds per km. */
+export const fmtPace = (sec?: number) => (sec && sec > 0 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}` : '–')
 
 /** User-facing error text: the server's message when it sent one, else a translated fallback. */
 export function useErrorText() {
