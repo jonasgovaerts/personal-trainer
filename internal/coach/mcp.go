@@ -7,6 +7,7 @@
 package coach
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
@@ -64,6 +65,27 @@ var mcpTools = []struct {
 				"distance_km":  map[string]interface{}{"type": "number"},
 				"intensity":    map[string]interface{}{"type": "string", "enum": []string{"easy", "moderate", "hard", "race"}},
 				"notes":        map[string]interface{}{"type": "string"},
+			},
+		},
+	},
+	{
+		name: "generate_event_plan",
+		description: "Generate a multi-week running or cycling training plan towards an event (race or ride) with AI. " +
+			"Without save=true it only returns the proposal; with save=true it stores the event and its sessions. " +
+			"Generating takes one to a few minutes.",
+		inputSchema: map[string]interface{}{
+			"type":     "object",
+			"required": []string{"event_name", "event_date", "sport"},
+			"properties": map[string]interface{}{
+				"event_name":        map[string]interface{}{"type": "string"},
+				"event_date":        map[string]interface{}{"type": "string", "description": "YYYY-MM-DD, at least a week ahead"},
+				"sport":             map[string]interface{}{"type": "string", "enum": []string{"running", "cycling"}},
+				"distance_km":       map[string]interface{}{"type": "number"},
+				"goal":              map[string]interface{}{"type": "string", "description": "e.g. finish, under 50 minutes"},
+				"current_volume":    map[string]interface{}{"type": "string", "description": "current training, e.g. 3 runs and 25 km a week"},
+				"sessions_per_week": map[string]interface{}{"type": "number", "description": "2-10, default 4"},
+				"available_days":    map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": weekdays}},
+				"save":              map[string]interface{}{"type": "boolean", "description": "store the plan (default false: preview only)"},
 			},
 		},
 	},
@@ -210,7 +232,7 @@ func mcpCallTool(name string, argsRaw json.RawMessage) (string, error) {
 		}
 	}
 	switch name {
-	case "get_daily_brief", "get_planned_sessions", "add_planned_session", "complete_planned_session":
+	case "get_daily_brief", "get_planned_sessions", "add_planned_session", "complete_planned_session", "generate_event_plan":
 	default:
 		return "", fmt.Errorf("unknown tool %q", name)
 	}
@@ -228,6 +250,8 @@ func mcpCallTool(name string, argsRaw json.RawMessage) (string, error) {
 		return mcpAddSession(args, user, weight)
 	case "complete_planned_session":
 		return mcpCompleteSession(args, user)
+	case "generate_event_plan":
+		return mcpGenerateEventPlan(args, user)
 	}
 	return "", fmt.Errorf("unknown tool %q", name)
 }
@@ -419,9 +443,10 @@ func mcpDailyBrief(args map[string]interface{}, user mcpUser, weight float64) (s
 			"fat_g":     user.GoalFat,
 			"water_ml":  user.GoalWaterML,
 		},
-		"eaten":   eaten,
-		"planned": planOuts,
-		"done":    done,
+		"eaten":           eaten,
+		"planned":         planOuts,
+		"upcoming_events": mcpUpcomingEvents(user.ID),
+		"done":            done,
 		"advice_inputs": map[string]interface{}{
 			"planned_training_kcal": plannedKcal + activeDone,
 			"suggested_calories":    suggested,
@@ -524,4 +549,68 @@ func RegisterMCPRoutes(s *platform.Server) {
 	m.HandleFunc("DELETE /mcp", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	})
+}
+
+// mcpUpcomingEvents lists the user's events from today on (empty when the table is missing).
+func mcpUpcomingEvents(userID uint) []map[string]interface{} {
+	out := []map[string]interface{}{}
+	if DB == nil {
+		return out
+	}
+	for _, e := range listEvents(userID, time.Now()) {
+		out = append(out, map[string]interface{}{"id": e.ID, "name": e.Name, "date": e.Date.Format("2006-01-02"),
+			"sport": e.Sport, "distance_km": e.DistanceKM, "goal": e.Goal, "days_to_go": e.DaysToGo,
+			"sessions_total": e.SessionsTotal, "sessions_done": e.SessionsDone})
+	}
+	return out
+}
+
+func mcpGenerateEventPlan(args map[string]interface{}, user mcpUser) (string, error) {
+	if DB == nil {
+		return "", fmt.Errorf("database unavailable")
+	}
+	in := eventInput{
+		Name:            mcpArgString(args, "event_name", ""),
+		Date:            mcpArgString(args, "event_date", ""),
+		Sport:           mcpArgString(args, "sport", ""),
+		DistanceKM:      mcpArgFloat(args, "distance_km"),
+		Goal:            mcpArgString(args, "goal", ""),
+		CurrentVolume:   mcpArgString(args, "current_volume", ""),
+		SessionsPerWeek: mcpArgInt(args, "sessions_per_week", 0),
+		Language:        "nl",
+	}
+	if days, ok := args["available_days"].([]interface{}); ok {
+		for _, d := range days {
+			if s, ok := d.(string); ok {
+				in.AvailableDays = append(in.AvailableDays, s)
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), planGenTimeout)
+	defer cancel()
+	preview, err := generateEventPlan(ctx, user.ID, in)
+	if err != nil {
+		return "", err
+	}
+	// Compact text per week: the full JSON would flood the agent's context.
+	weeks := make([]map[string]interface{}, 0, len(preview.Weeks))
+	var all []planRequest
+	for _, w := range preview.Weeks {
+		lines := make([]string, 0, len(w.Sessions))
+		for _, s := range w.Sessions {
+			lines = append(lines, s.Date+" "+planLine(PlannedSession{Sport: s.Sport, Title: s.Title, DurationMin: s.DurationMin, DistanceKM: s.DistanceKM, Intensity: s.Intensity}))
+			all = append(all, s)
+		}
+		weeks = append(weeks, map[string]interface{}{"week": w.Week, "monday": w.Monday, "focus": w.Focus, "sessions": lines})
+	}
+	out := map[string]interface{}{"event": preview.Event.Name, "event_date": preview.Event.Date, "start_date": preview.Start,
+		"weeks": weeks, "warnings": preview.Warnings, "saved": false}
+	if mcpArgBool(args, "save", false) {
+		ev, n, err := saveEventPlan(user.ID, preview.Event, all)
+		if err != nil {
+			return "", fmt.Errorf("plan generated but not saved: %v", err)
+		}
+		out["saved"], out["event_id"], out["sessions_saved"] = true, ev.ID, n
+	}
+	return mcpJSON(out)
 }

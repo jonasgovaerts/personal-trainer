@@ -82,3 +82,51 @@ export interface PlannedSession {
   routine_id: number | null
   completed: boolean
 }
+
+/** A session in a generated (not yet saved) event plan. */
+export interface PlanSessionDraft {
+  date: string
+  sport: PlanSport
+  title: string
+  duration_min: number
+  distance_km: number
+  intensity: PlanIntensity
+  notes: string
+}
+
+export type EventSport = 'running' | 'cycling'
+
+/** What the user tells the AI about an event (internal/coach/eventplan.go eventInput). */
+export interface EventInput {
+  name: string
+  date: string
+  sport: EventSport
+  distance_km: number
+  goal: string
+  current_volume: string
+  sessions_per_week: number
+  available_days: string[]
+  language: string
+}
+
+/** A generated plan before it is saved. */
+export interface PlanPreview {
+  event: EventInput
+  start_date: string
+  weeks: { week: number; monday: string; focus: string; sessions: PlanSessionDraft[] }[]
+  warnings: string[]
+}
+
+/** A saved event with plan progress. */
+export interface TrainingEvent {
+  id: number
+  name: string
+  /** YYYY-MM-DD (or a full timestamp from the API). */
+  date: string
+  sport: EventSport
+  distance_km: number
+  goal: string
+  sessions_total: number
+  sessions_done: number
+  days_to_go: number
+}
