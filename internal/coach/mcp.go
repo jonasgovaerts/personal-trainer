@@ -59,7 +59,7 @@ var mcpTools = []struct {
 			"required": []string{"date", "sport"},
 			"properties": map[string]interface{}{
 				"date":         map[string]interface{}{"type": "string", "description": "YYYY-MM-DD"},
-				"sport":        map[string]interface{}{"type": "string", "enum": []string{"running", "cycling", "strength", "mobility", "rest"}},
+				"sport":        map[string]interface{}{"type": "string", "enum": []string{"running", "cycling", "multisport", "strength", "mobility", "rest"}},
 				"title":        map[string]interface{}{"type": "string"},
 				"duration_min": map[string]interface{}{"type": "number"},
 				"distance_km":  map[string]interface{}{"type": "number"},
@@ -79,7 +79,7 @@ var mcpTools = []struct {
 			"properties": map[string]interface{}{
 				"event_name":        map[string]interface{}{"type": "string"},
 				"event_date":        map[string]interface{}{"type": "string", "description": "YYYY-MM-DD, at least a week ahead"},
-				"sport":             map[string]interface{}{"type": "string", "enum": []string{"running", "cycling"}},
+				"sport":             map[string]interface{}{"type": "string", "enum": eventSports, "description": "multisport = run + bike event, e.g. a duathlon; put the legs in goal"},
 				"distance_km":       map[string]interface{}{"type": "number"},
 				"goal":              map[string]interface{}{"type": "string", "description": "e.g. finish, under 50 minutes"},
 				"current_volume":    map[string]interface{}{"type": "string", "description": "current training, e.g. 3 runs and 25 km a week"},

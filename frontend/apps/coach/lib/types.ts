@@ -65,7 +65,7 @@ export interface Workout {
   logs: WorkoutLog[] | null
 }
 
-export type PlanSport = 'running' | 'cycling' | 'strength' | 'mobility' | 'rest'
+export type PlanSport = 'running' | 'cycling' | 'multisport' | 'strength' | 'mobility' | 'rest'
 export type PlanIntensity = '' | 'easy' | 'moderate' | 'hard' | 'race'
 
 export interface PlannedSession {
@@ -94,7 +94,8 @@ export interface PlanSessionDraft {
   notes: string
 }
 
-export type EventSport = 'running' | 'cycling'
+/** multisport = a run + bike event such as a duathlon. */
+export type EventSport = 'running' | 'cycling' | 'multisport'
 
 /** What the user tells the AI about an event (internal/coach/eventplan.go eventInput). */
 export interface EventInput {

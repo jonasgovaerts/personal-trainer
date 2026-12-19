@@ -30,6 +30,27 @@ const (
 
 var weekdays = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 
+// eventSports are the event types: a run, a ride, or a run + bike event (duathlon).
+var eventSports = []string{"running", "cycling", "multisport"}
+
+// llmSports are the session sports the AI may use: multisport (bricks) only
+// for a multisport event.
+func llmSports(eventSport string) []string {
+	if eventSport == "multisport" {
+		return []string{"running", "cycling", "multisport", "strength", "mobility"}
+	}
+	return []string{"running", "cycling", "strength", "mobility"}
+}
+
+func isEventSport(s string) bool {
+	for _, e := range eventSports {
+		if e == s {
+			return true
+		}
+	}
+	return false
+}
+
 // weekdayIndex maps "mon".."sun" (and full English names) to 0..6.
 func weekdayIndex(s string) (int, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
@@ -83,8 +104,8 @@ func validateEventInput(in *eventInput, today time.Time) (planWindow, error) {
 	if in.Name == "" || len(in.Name) > 100 {
 		return w, errors.New("Event name is required (max 100 characters)")
 	}
-	if in.Sport != "running" && in.Sport != "cycling" {
-		return w, errors.New("Sport must be running or cycling")
+	if !isEventSport(in.Sport) {
+		return w, errors.New("Sport must be running, cycling or multisport")
 	}
 	if in.DistanceKM < 0 || in.DistanceKM > 1000 {
 		return w, errors.New("Distance must be between 0 and 1000 km")
@@ -172,7 +193,11 @@ func buildPlanPrompt(in eventInput, w planWindow, profile string) (system, user 
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Make a %d-week training plan for this event.\n\n", w.Weeks)
-	fmt.Fprintf(&b, "Event: %s, %s", in.Name, in.Sport)
+	sportText := in.Sport
+	if in.Sport == "multisport" {
+		sportText = "multisport event combining running and cycling (e.g. a duathlon)"
+	}
+	fmt.Fprintf(&b, "Event: %s, %s", in.Name, sportText)
 	if in.DistanceKM > 0 {
 		fmt.Fprintf(&b, ", %.1f km", in.DistanceKM)
 	}
@@ -197,11 +222,17 @@ Rules:
 - The other sport and strength/mobility are allowed as support sessions (e.g. one easy ride for a runner, one strength session).
 - Give every running or cycling session a duration in minutes, and a distance in km when it makes sense.
 `)
+	if in.Sport == "multisport" {
+		b.WriteString("- This is a multisport event: train running AND cycling every week, in proportion to the legs of the event (see goal). " +
+			"Size the sessions to the legs: the long ride at most about 2-3x the bike leg, the long run at most about 1.5-2x the longest run leg.\n" +
+			"- From the build phase on, add a brick workout most weeks: ONE session with sport \"multisport\" (a ride directly followed by a run); " +
+			"distance_km = ride + run, and the notes say how far to ride and run.\n")
+	}
 	fmt.Fprintf(&b, "- Write title (max 60 characters) and notes (max 200 characters, what to do and why) in %s.\n", lang)
 	b.WriteString(`
 JSON format:
 {"weeks":[{"week":1,"focus":"short description of the week","sessions":[
-  {"day":"tue","sport":"running|cycling|strength|mobility","title":"...","duration_min":45,"distance_km":8,"intensity":"easy|moderate|hard","notes":"..."}
+  {"day":"tue","sport":"` + strings.Join(llmSports(in.Sport), "|") + `","title":"...","duration_min":45,"distance_km":8,"intensity":"easy|moderate|hard","notes":"..."}
 ]}]}
 Return all weeks from 1 to ` + strconv.Itoa(w.Weeks) + `.`)
 	return system, b.String()
@@ -303,7 +334,11 @@ func expandPlan(text string, in eventInput, w planWindow) (planPreview, error) {
 				Intensity:   intensity,
 				Notes:       clip(s.Notes, 500),
 			}
-			if req.Sport != "running" && req.Sport != "cycling" {
+			if req.Sport == "multisport" && in.Sport != "multisport" {
+				skipped++
+				continue
+			}
+			if req.Sport != "running" && req.Sport != "cycling" && req.Sport != "multisport" {
 				req.DistanceKM = 0
 			}
 			if !planIntensities[req.Intensity] {
@@ -409,8 +444,8 @@ func saveEventPlan(userID uint, in eventInput, sessions []planRequest) (Training
 		return TrainingEvent{}, 0, errBadInput{errors.New("Event date is required (YYYY-MM-DD)")}
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == "" || len(in.Name) > 100 || (in.Sport != "running" && in.Sport != "cycling") || len(in.Goal) > 200 {
-		return TrainingEvent{}, 0, errBadInput{errors.New("Event needs a name (max 100), sport running or cycling, goal max 200")}
+	if in.Name == "" || len(in.Name) > 100 || !isEventSport(in.Sport) || len(in.Goal) > 200 {
+		return TrainingEvent{}, 0, errBadInput{errors.New("Event needs a name (max 100), sport running, cycling or multisport, goal max 200")}
 	}
 	if len(sessions) == 0 || len(sessions) > maxPlanSessions {
 		return TrainingEvent{}, 0, errBadInput{fmt.Errorf("A plan needs 1 to %d sessions", maxPlanSessions)}

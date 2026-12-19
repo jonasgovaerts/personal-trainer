@@ -224,3 +224,60 @@ func TestBuildPlanPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestMultisportEvent(t *testing.T) {
+	in := eventInput{Name: "Duatlon Herentals", Date: "2027-04-18", Sport: "multisport", DistanceKM: 30,
+		Goal: "5 km lopen, 20 km fietsen, 5 km lopen", AvailableDays: []string{"tue", "thu", "sat", "sun"}}
+	w, err := validateEventInput(&in, testToday)
+	if err != nil {
+		t.Fatalf("multisport should be valid: %v", err)
+	}
+	_, user := buildPlanPrompt(in, w, "")
+	for _, want := range []string{"multisport event combining running and cycling", "brick", "5 km lopen, 20 km fietsen"} {
+		if !strings.Contains(user, want) {
+			t.Errorf("prompt misses %q", want)
+		}
+	}
+	if !strings.Contains(user, `"running|cycling|multisport|strength|mobility"`) || !strings.Contains(user, "2-3x the bike leg") {
+		t.Error("multisport prompt should allow multisport bricks and size sessions to the legs")
+	}
+	// A brick on Saturday of week 1 (Sat 26 Dec) is one multisport session and keeps its distance.
+	text := `{"weeks":[{"week":1,"focus":"basis","sessions":[
+	  {"day":"sat","sport":"multisport","title":"Brick","duration_min":75,"distance_km":27.5,"intensity":"moderate","notes":"25 km fietsen, dan 2,5 km lopen"}]}]}`
+	p, err := expandPlan(text, in, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := p.Weeks[0].Sessions
+	if len(s) != 1 || s[0].Sport != "multisport" || s[0].Date != "2026-12-26" || s[0].DistanceKM != 27.5 {
+		t.Errorf("brick not kept as one multisport session on 26 Dec: %+v", s)
+	}
+	// For a running event the AI may not plan multisport sessions.
+	run := eventInput{Name: "10 km", Date: "2027-04-18", Sport: "running", AvailableDays: []string{"tue", "thu", "sat", "sun"}}
+	rw, err := validateEventInput(&run, testToday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, u := buildPlanPrompt(run, rw, ""); strings.Contains(u, "multisport") {
+		t.Error("running prompt should not offer multisport")
+	}
+	// Its only session is multisport, so nothing usable is left.
+	if _, err := expandPlan(text, run, rw); err == nil {
+		t.Error("multisport session should be dropped from a running plan")
+	}
+	last := p.Weeks[len(p.Weeks)-1].Sessions
+	race := last[len(last)-1]
+	if race.Sport != "multisport" || race.Intensity != "race" || race.Date != "2027-04-18" || race.DistanceKM != 30 {
+		t.Errorf("race session wrong: %+v", race)
+	}
+	if msg := validatePlanRequest(race); msg != "" {
+		t.Errorf("multisport race session invalid: %s", msg)
+	}
+	if k := estimateKcal("multisport", "race", 90, 80); k != 1440 {
+		t.Errorf("multisport race kcal = %d, want 1440", k)
+	}
+	bad := eventInput{Name: "Triatlon", Date: "2027-04-18", Sport: "swimming"}
+	if _, err := validateEventInput(&bad, testToday); err == nil {
+		t.Error("swimming should be refused")
+	}
+}

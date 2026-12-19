@@ -11,7 +11,9 @@ import (
 )
 
 // Allowed plan values.
-var planSports = map[string]bool{"running": true, "cycling": true, "strength": true, "mobility": true, "rest": true}
+// multisport = a combined run + bike session (duathlon race, brick), mainly the
+// race day of a multisport event.
+var planSports = map[string]bool{"running": true, "cycling": true, "multisport": true, "strength": true, "mobility": true, "rest": true}
 var planIntensities = map[string]bool{"easy": true, "moderate": true, "hard": true, "race": true}
 
 // planRequest is the create/update payload for a planned session. Date stays a

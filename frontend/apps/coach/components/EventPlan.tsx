@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays } from 'date-fns'
-import { Activity, Bike, Flag, Sparkles, Trash2 } from 'lucide-react'
+import { Activity, Bike, Flag, Medal, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '@shared/api'
 import { cn } from '@shared/cn'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
@@ -60,7 +60,7 @@ export function EventsSection() {
           <Row
             key={e.id}
             icon={
-              <IconTile tone={e.sport === 'cycling' ? 'indigo' : 'green'} size={36}>
+              <IconTile tone={e.sport === 'cycling' ? 'indigo' : e.sport === 'multisport' ? 'purple' : 'green'} size={36}>
                 <Flag />
               </IconTile>
             }
@@ -218,6 +218,7 @@ function EventPlanSheet({ open, onClose, onSaved }: { open: boolean; onClose: ()
                   options={[
                     { value: 'running', label: t('planWeek.sport.running') },
                     { value: 'cycling', label: t('planWeek.sport.cycling') },
+                    { value: 'multisport', label: t('planWeek.sport.multisport') },
                   ]}
                 />
               }
@@ -244,7 +245,7 @@ function EventPlanSheet({ open, onClose, onSaved }: { open: boolean; onClose: ()
             </FieldRow>
             <FieldRow label={t('event.goal')}>
               {(id, cls) => (
-                <input id={id} value={f.goal} onChange={(e) => setForm({ ...f, goal: e.target.value.slice(0, 200) })} placeholder={t('event.goalPlaceholder')} className={cls} />
+                <input id={id} value={f.goal} onChange={(e) => setForm({ ...f, goal: e.target.value.slice(0, 200) })} placeholder={t(f.sport === 'multisport' ? 'event.goalPlaceholderMulti' : 'event.goalPlaceholder')} className={cls} />
               )}
             </FieldRow>
           </Group>
@@ -315,8 +316,8 @@ function PreviewWeeks({ preview }: { preview: PlanPreview }) {
             <Row
               key={`${s.date}-${i}`}
               icon={
-                <IconTile tone={s.intensity === 'race' ? 'red' : s.sport === 'cycling' ? 'indigo' : s.sport === 'running' ? 'green' : 'orange'} size={32}>
-                  {s.intensity === 'race' ? <Flag /> : s.sport === 'cycling' ? <Bike /> : <Activity />}
+                <IconTile tone={s.intensity === 'race' ? 'red' : s.sport === 'cycling' ? 'indigo' : s.sport === 'running' ? 'green' : s.sport === 'multisport' ? 'purple' : 'orange'} size={32}>
+                  {s.intensity === 'race' ? <Flag /> : s.sport === 'cycling' ? <Bike /> : s.sport === 'multisport' ? <Medal /> : <Activity />}
                 </IconTile>
               }
               title={s.title || t(`planWeek.sport.${s.sport}`)}
