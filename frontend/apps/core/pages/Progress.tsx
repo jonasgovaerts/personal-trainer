@@ -67,7 +67,7 @@ export default function Progress() {
             icon={<Dumbbell />}
             title={t('progress.emptyTitle')}
             action={
-              <a href={appUrl('coach', '/')} className={buttonClasses('tinted', 'sm')}>
+              <a href={appUrl('coach', '/plans')} className={buttonClasses('tinted', 'sm')}>
                 {t('progress.startWorkout')}
               </a>
             }

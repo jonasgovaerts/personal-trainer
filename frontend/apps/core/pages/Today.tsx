@@ -174,7 +174,7 @@ export default function Today() {
               <TileEmpty
                 text={t('today.noTraining')}
                 action={
-                  <a href={appUrl('coach', '/')} className={buttonClasses('tinted', 'sm')}>
+                  <a href={appUrl('coach', '/plans')} className={buttonClasses('tinted', 'sm')}>
                     {t('today.startWorkout')}
                   </a>
                 }

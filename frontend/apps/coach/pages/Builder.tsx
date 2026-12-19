@@ -78,7 +78,7 @@ function NotFound() {
       <Empty
         title={t('builder.notFoundTitle')}
         action={
-          <Button variant="tinted" onClick={() => navigate('/')}>
+          <Button variant="tinted" onClick={() => navigate('/plans')}>
             {t('builder.backToPlans')}
           </Button>
         }
@@ -153,7 +153,7 @@ function Editor({ routine }: { routine?: Routine }) {
       else await api.coach.post(paths.routines, body)
       invalidate(paths.routines)
       toast(t('builder.saved'), 'success')
-      navigate('/')
+      navigate('/plans')
     } catch (err) {
       toast(errorText(err), 'error')
     } finally {
@@ -181,7 +181,7 @@ function Editor({ routine }: { routine?: Routine }) {
           await api.coach.del(`/api/routines/${routine.id}`)
           invalidate(paths.routines)
           toast(t('routines.deleted'), 'success')
-          navigate('/')
+          navigate('/plans')
         } catch (err) {
           toast(errorText(err), 'error')
         }

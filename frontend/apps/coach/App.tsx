@@ -19,8 +19,8 @@ export default function App() {
     <AppShell
       app="coach"
       nav={[
-        { to: '/schedule', label: t('nav.schedule'), icon: <CalendarDays /> },
-        { to: '/', label: t('nav.plans'), icon: <ClipboardList />, end: true },
+        { to: '/', label: t('nav.schedule'), icon: <CalendarDays />, end: true },
+        { to: '/plans', label: t('nav.plans'), icon: <ClipboardList /> },
         { to: '/library', label: t('nav.library'), icon: <BookOpen /> },
         { to: '/builder', label: t('nav.builder'), icon: <ListOrdered /> },
         { to: '/history', label: t('nav.history'), icon: <HistoryIcon /> },
@@ -28,8 +28,9 @@ export default function App() {
       ]}
     >
       <Routes>
-        <Route path="/" element={<Plans />} />
-        <Route path="/schedule" element={<Schedule />} />
+        <Route path="/" element={<Schedule />} />
+        <Route path="/plans" element={<Plans />} />
+        <Route path="/schedule" element={<Navigate to="/" replace />} />
         <Route path="/library" element={<Library />} />
         <Route path="/library/:id" element={<Library />} />
         <Route path="/builder" element={<Builder />} />
