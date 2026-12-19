@@ -18,15 +18,16 @@ func TestValidateEventInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid input: %v", err)
 	}
-	if got := w.Start.Format("2006-01-02"); got != "2026-12-18" {
-		t.Errorf("start = %s, want tomorrow 2026-12-18", got)
+	// Tomorrow is Friday 18 Dec, so the start moves to Monday 21 Dec.
+	if got := w.Start.Format("2006-01-02"); got != "2026-12-21" {
+		t.Errorf("start = %s, want next Monday 2026-12-21", got)
 	}
-	if got := w.FirstMonth.Format("2006-01-02"); got != "2026-12-14" {
-		t.Errorf("week 1 Monday = %s, want 2026-12-14", got)
+	if got := w.FirstMonth.Format("2006-01-02"); got != "2026-12-21" {
+		t.Errorf("week 1 Monday = %s, want 2026-12-21", got)
 	}
-	// 2026-12-14 .. week of 2027-02-08 (event Sunday 14 Feb) = 9 weeks.
-	if w.Weeks != 9 {
-		t.Errorf("weeks = %d, want 9", w.Weeks)
+	// 2026-12-21 .. week of 2027-02-08 (event Sunday 14 Feb) = 8 weeks.
+	if w.Weeks != 8 {
+		t.Errorf("weeks = %d, want 8", w.Weeks)
 	}
 	if in.SessionsPerWeek != 4 || in.Language != "nl" || len(w.Days) != 7 {
 		t.Errorf("defaults not applied: %+v days=%d", in, len(w.Days))
@@ -55,6 +56,51 @@ func TestValidateEventInput(t *testing.T) {
 	}
 }
 
+func TestValidateEventInputWeekStart(t *testing.T) {
+	// 2027-03-14 (Sunday) is far enough away for every case below.
+	for _, tc := range []struct {
+		name      string
+		today     time.Time
+		startDate string
+		wantStart string
+		wantFirst string
+		wantErr   bool
+	}{
+		{"start Tuesday not moved", time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC), "", "2026-12-15", "2026-12-14", false},
+		{"start Thursday not moved", time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC), "", "2026-12-17", "2026-12-14", false},
+		{"Friday start moves to Monday", testToday, "", "2026-12-21", "2026-12-21", false},
+		{"Saturday start moves to Monday", time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC), "", "2026-12-21", "2026-12-21", false},
+		{"explicit Saturday start moves to Monday", testToday, "2026-12-26", "2026-12-28", "2026-12-28", false},
+	} {
+		in := eventInput{Name: "10 km", Date: "2027-03-14", Sport: "running", DistanceKM: 10}
+		in.StartDate = tc.startDate
+		w, err := validateEventInput(&in, tc.today)
+		if tc.wantErr {
+			if err == nil {
+				t.Errorf("%s: expected an error", tc.name)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+			continue
+		}
+		if got := w.Start.Format("2006-01-02"); got != tc.wantStart {
+			t.Errorf("%s: start = %s, want %s", tc.name, got, tc.wantStart)
+		}
+		if got := w.FirstMonth.Format("2006-01-02"); got != tc.wantFirst {
+			t.Errorf("%s: week 1 Monday = %s, want %s", tc.name, got, tc.wantFirst)
+		}
+	}
+	// Moving the start pushes it closer to the event: today Thursday 2026-12-17,
+	// event Sunday 2026-12-27. Start becomes Monday 2026-12-21, less than a week
+	// before the event, so this must now be rejected.
+	in := eventInput{Name: "10 km", Date: "2026-12-27", Sport: "running", DistanceKM: 10}
+	if _, err := validateEventInput(&in, testToday); err == nil {
+		t.Error("moved start less than a week before the event: expected an error")
+	}
+}
+
 func TestValidateEventInputCapsWeeks(t *testing.T) {
 	in := eventInput{Name: "Marathon", Date: "2027-10-10", Sport: "running"}
 	w, err := validateEventInput(&in, testToday)
@@ -75,16 +121,17 @@ func TestValidateEventInputCapsWeeks(t *testing.T) {
 func TestExpandPlan(t *testing.T) {
 	in := eventInput{Name: "10 km Gent", Date: "2027-01-10", Sport: "running", DistanceKM: 10, Goal: "onder 50 min",
 		AvailableDays: []string{"tue", "thu", "sat", "sun"}}
-	w, err := validateEventInput(&in, testToday) // start Fri 18 Dec, week 1 = 14 Dec, event Sun 10 Jan = week 4
+	w, err := validateEventInput(&in, testToday) // start Mon 21 Dec, week 1 = 21 Dec, event Sun 10 Jan = week 3
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.Weeks != 4 {
-		t.Fatalf("weeks = %d, want 4", w.Weeks)
+	if w.Weeks != 3 {
+		t.Fatalf("weeks = %d, want 3", w.Weeks)
 	}
 	text := "```json\n" + `{"weeks":[
+	 {"week":0,"focus":"basis","sessions":[
+	   {"day":"tue","sport":"running","title":"Te vroeg","duration_min":30,"intensity":"easy"}]},
 	 {"week":1,"focus":"basis","sessions":[
-	   {"day":"tue","sport":"running","title":"Te vroeg","duration_min":30,"intensity":"easy"},
 	   {"day":"sat","sport":"running","title":"Duurloop","duration_min":50,"distance_km":8.04,"intensity":"easy"},
 	   {"day":"mon","sport":"running","title":"Geen beschikbare dag","duration_min":30},
 	   {"day":"sun","sport":"rest","title":"Rust"}]},
@@ -92,7 +139,7 @@ func TestExpandPlan(t *testing.T) {
 	   {"day":"thursday","sport":"cycling","title":"Herstelrit","duration_min":60,"distance_km":25,"intensity":"easy"},
 	   {"day":"sat","sport":"strength","title":"Kracht","duration_min":30,"distance_km":5,"intensity":"bogus"},
 	   {"day":"sun","sport":"running","title":"Intervallen","duration_min":55,"distance_km":10,"intensity":"race"}]},
-	 {"week":4,"focus":"taper","sessions":[
+	 {"week":3,"focus":"taper","sessions":[
 	   {"day":"tue","sport":"running","title":"Kort","duration_min":30,"intensity":"easy"},
 	   {"day":"sun","sport":"running","title":"Op de wedstrijddag","duration_min":45}]},
 	 {"week":9,"focus":"bestaat niet","sessions":[{"day":"tue","sport":"running","duration_min":30}]}
@@ -101,8 +148,8 @@ func TestExpandPlan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expandPlan: %v", err)
 	}
-	if len(p.Weeks) != 4 {
-		t.Fatalf("weeks = %d, want 4", len(p.Weeks))
+	if len(p.Weeks) != 3 {
+		t.Fatalf("weeks = %d, want 3", len(p.Weeks))
 	}
 	got := map[string]planRequest{}
 	n := 0
@@ -112,26 +159,26 @@ func TestExpandPlan(t *testing.T) {
 			n++
 		}
 	}
-	// Kept: Duurloop (Sat 19 Dec), Herstelrit (Thu 24 Dec), Kracht (Sat 26 Dec), Intervallen (Sun 27 Dec),
-	// Kort (Tue 5 Jan), plus the event on Sun 10 Jan. Dropped: Tue 15 Dec (before start), Monday, rest,
-	// the session on the event day, and week 9.
+	// Kept: Duurloop (Sat 26 Dec), Herstelrit (Thu 31 Dec), Kracht (Sat 2 Jan),
+	// Intervallen (Sun 3 Jan), Kort (Tue 5 Jan), plus the event on Sun 10 Jan.
+	// Dropped: week 0 (Te vroeg), Monday, rest, the session on the event day, week 9.
 	if n != 6 {
 		t.Fatalf("sessions = %d, want 6: %v", n, got)
 	}
-	if s, ok := got["2026-12-19 Duurloop"]; !ok || s.DistanceKM != 8 {
+	if s, ok := got["2026-12-26 Duurloop"]; !ok || s.DistanceKM != 8 {
 		t.Errorf("Duurloop missing or distance not rounded: %+v", s)
 	}
-	if s := got["2026-12-26 Kracht"]; s.DistanceKM != 0 || s.Intensity != "" {
+	if s, ok := got["2027-01-02 Kracht"]; !ok || s.DistanceKM != 0 || s.Intensity != "" {
 		t.Errorf("strength should lose distance and bogus intensity: %+v", s)
 	}
-	if s := got["2026-12-27 Intervallen"]; s.Intensity != "hard" {
+	if s, ok := got["2027-01-03 Intervallen"]; !ok || s.Intensity != "hard" {
 		t.Errorf("race intensity before the event should become hard: %+v", s)
 	}
 	race, ok := got["2027-01-10 10 km Gent"]
 	if !ok || race.Intensity != "race" || race.DistanceKM != 10 || race.Notes != "onder 50 min" {
 		t.Errorf("event session wrong or missing: %+v", race)
 	}
-	if p.Weeks[3].Sessions[len(p.Weeks[3].Sessions)-1].Date != "2027-01-10" {
+	if p.Weeks[2].Sessions[len(p.Weeks[2].Sessions)-1].Date != "2027-01-10" {
 		t.Errorf("event should be the last session of the last week")
 	}
 	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "5 proposed") {

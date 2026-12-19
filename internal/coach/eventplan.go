@@ -115,6 +115,12 @@ func validateEventInput(in *eventInput, today time.Time) (planWindow, error) {
 			return w, errors.New("Start date cannot be in the past")
 		}
 	}
+	// A start on Friday, Saturday or Sunday would leave week 1 with 1-3 usable
+	// days; the AI plans Monday-Saturday sessions there and expandPlan drops
+	// them, so week 1 would be empty. Start on the next Monday instead.
+	if wd := start.Weekday(); wd == time.Friday || wd == time.Saturday || wd == time.Sunday {
+		start = start.AddDate(0, 0, 7-((int(wd)+6)%7))
+	}
 	if ev.Sub(start) < 7*24*time.Hour {
 		return w, errors.New("The event must be at least a week after the plan starts")
 	}
