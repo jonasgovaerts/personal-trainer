@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays, startOfWeek } from 'date-fns'
-import { Activity, Bike, Check, ChevronLeft, ChevronRight, Coffee, Dumbbell, Pencil, Plus, X } from 'lucide-react'
+import { Activity, Bike, Check, ChevronLeft, ChevronRight, Coffee, Dumbbell, Medal, Pencil, Plus, X } from 'lucide-react'
 import { api } from '@shared/api'
 import { cn } from '@shared/cn'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
@@ -15,11 +15,13 @@ import { useStartSession } from '../lib/start'
 import type { Exercise, PlanIntensity, PlanSport, PlannedSession, Routine } from '../lib/types'
 
 const SPORTS: PlanSport[] = ['running', 'cycling', 'strength', 'mobility', 'rest']
+// multisport sessions come from event plans; when editing one, its sport is kept
+// as an extra option so it does not silently change.
 const INTENSITIES: PlanIntensity[] = ['', 'easy', 'moderate', 'hard', 'race']
 
 /** One colour per sport (grey for rest). */
-const SPORT_TONE = { running: 'green', cycling: 'indigo', strength: 'orange', mobility: 'teal', rest: 'gray' } as const
-const SPORT_ICON = { running: Activity, cycling: Bike, strength: Dumbbell, mobility: Coffee, rest: X } as const
+const SPORT_TONE = { running: 'green', cycling: 'indigo', multisport: 'purple', strength: 'orange', mobility: 'teal', rest: 'gray' } as const
+const SPORT_ICON = { running: Activity, cycling: Bike, multisport: Medal, strength: Dumbbell, mobility: Coffee, rest: X } as const
 
 function SportIcon({ sport }: { sport: PlanSport }) {
   const I = SPORT_ICON[sport] ?? Activity
@@ -179,7 +181,7 @@ function SessionSheet({
           label={t('planWeek.sport')}
           value={d.sport}
           onChange={(v) => setDraft({ ...d, sport: v })}
-          options={SPORTS.map((s) => ({ value: s, label: t(`planWeek.sport.${s}`) }))}
+          options={(d.sport === 'multisport' ? [...SPORTS, d.sport] : SPORTS).map((s) => ({ value: s, label: t(`planWeek.sport.${s}`) }))}
         />
       } />
     </Group>
