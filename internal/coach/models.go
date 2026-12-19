@@ -111,7 +111,21 @@ type PlannedSession struct {
 	RoutineID     *uint     `json:"routine_id,omitempty"`
 	Completed     bool      `json:"completed"`
 	CreatedAt     time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
+	EventID       *uint     `json:"event_id,omitempty" gorm:"index"` // set for sessions of a generated event plan
 	EstimatedKcal int       `json:"estimated_kcal" gorm:"-"`
+}
+
+// TrainingEvent is a race or ride the user trains for (e.g. a 10 km run or a
+// 150 km sportive). A generated plan links its sessions to it via EventID.
+type TrainingEvent struct {
+	ID         uint      `json:"id" gorm:"primarykey"`
+	UserID     uint      `json:"user_id" gorm:"index"`
+	Name       string    `json:"name" gorm:"size:100"`
+	Date       time.Time `json:"date" gorm:"type:date;index"`
+	Sport      string    `json:"sport" gorm:"size:20"` // running or cycling
+	DistanceKM float64   `json:"distance_km"`
+	Goal       string    `json:"goal" gorm:"size:200"`
+	CreatedAt  time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
 }
 
 // Meta is a small key/value table for coach bookkeeping (e.g. the seeded library hash).
@@ -125,5 +139,5 @@ func (Meta) TableName() string { return "coach_meta" }
 // Models lists the tables coach migrates.
 var Models = []interface{}{
 	&Equipment{}, &UserEquipment{}, &Exercise{}, &WorkoutRoutine{}, &RoutineExercise{},
-	&Workout{}, &WorkoutLog{}, &PlannedSession{}, &Meta{},
+	&Workout{}, &WorkoutLog{}, &PlannedSession{}, &TrainingEvent{}, &Meta{},
 }

@@ -127,10 +127,11 @@ kubectl -n personal-trainer exec $POD -- ./server -import-nevo /tmp/nevo.csv
 | `CORE_URL`, `FOOD_URL`, `COACH_URL` | all | Public base URLs (app switcher, CORS, login redirects) |
 | `COOKIE_DOMAIN` | all | Parent domain for the session cookie, e.g. `.jonasg.be`. Empty = host-only (local dev) |
 | `STATIC_DIR` | all | Frontend build to serve (default `./static`) |
-| `LLM_BASE_URL` | core, food | OpenAI-compatible API base incl. `/v1`, e.g. `http://litellm:4000/v1`. AI features are off when unset |
-| `LLM_API_KEY` | core, food | Bearer token for the gateway (optional) |
-| `LLM_MODEL` | core, food | Model name (default `qwen4`); must support images for photo analysis |
-| `LLM_TIMEOUT` | core, food | Request timeout (default `180s`) |
+| `LLM_BASE_URL` | core, food, coach | OpenAI-compatible API base incl. `/v1`, e.g. `http://litellm:4000/v1`. AI features are off when unset |
+| `LLM_API_KEY` | core, food, coach | Bearer token for the gateway (optional) |
+| `LLM_MODEL` | core, food, coach | Model name (default `qwen4`); must support images for photo analysis |
+| `LLM_TIMEOUT` | core, food, coach | Request timeout (default `180s`; event-plan generation always allows 6 minutes) |
+| `LLM_PLAN_REASONING` | coach | Reasoning effort for event plans (default `none`: thinking off, ~45 s instead of 4+ minutes with qwen4; set `low`/`medium`/`high` or empty for the model default) |
 | `NEVO_CSV` | food | Optional path to the NEVO-online CSV. Imported in the background on start when the file changed since the last import (see [Food data](#food-data)) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL`, `APP_BASE_URL` | core | OIDC login |
 | `FOOD_INTERNAL_URL`, `COACH_INTERNAL_URL` | core | In-cluster URLs for the chat's daily summary (default: the public URLs) |
@@ -141,6 +142,12 @@ Secrets belong in a secrets manager (e.g. HashiCorp Vault) or, for the homelab, 
 ## Apple Health
 
 Core exposes `POST /api/health/ingest` for the Health Auto Export app. Generate a key under Settings → Apple Health and send it in the `X-API-Key` header. Keys in the URL are not accepted.
+
+## Event plans (AI)
+
+On the Schedule page, *Plan for an event* asks for the event (name, date, running or cycling, distance, goal), the current training and the available days, and lets the AI (`LLM_*`, same gateway as the other AI features) write a periodised plan up to the event (at most the last 20 weeks). The server turns the AI's weekdays into dates, drops sessions on unavailable days, before the start or on/after the event day, validates each session like a manual one, and always adds the event itself as a `race` session on the event date. The plan is a preview until saved; saved sessions are normal planned sessions linked to the event (`event_id`). Deleting an event removes its sessions that are not done yet and keeps completed ones.
+
+API: `GET /api/events`, `POST /api/events/preview` (generate, nothing stored), `POST /api/events` (event + sessions), `DELETE /api/events/{id}`.
 
 ## MCP server
 
@@ -153,6 +160,9 @@ The coach service also speaks the Model Context Protocol ("Streamable HTTP", sta
   - `get_planned_sessions` — planned training sessions in a date range (default: given start date or today, to +6 days) with an estimated calorie cost each.
   - `add_planned_session` — add a planned session (running, cycling, strength, mobility or rest) for a date.
   - `complete_planned_session` — mark a planned session as completed or not.
+  - `generate_event_plan` — let the AI write a multi-week running or cycling plan towards an event (name, date, sport, distance, goal, current volume, sessions per week, available days). Returns a compact week-by-week proposal; `save: true` stores the event and its sessions. Takes about a minute.
+
+  `get_daily_brief` also lists upcoming events with days to go and plan progress.
 
 ## Docker and deployment
 

@@ -137,8 +137,8 @@ func TestMCPToolsList(t *testing.T) {
 	if err := json.Unmarshal(out.Result, &res); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if len(res.Tools) != 4 {
-		t.Fatalf("want 4 tools, got %d", len(res.Tools))
+	if len(res.Tools) != 5 {
+		t.Fatalf("want 5 tools, got %d", len(res.Tools))
 	}
 	for _, tool := range res.Tools {
 		if tool.InputSchema.Type != "object" {

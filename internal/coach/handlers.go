@@ -59,6 +59,11 @@ func Routes(s *platform.Server, db *gorm.DB) {
 	m.HandleFunc("PUT /api/plan/{id}", UpdatePlanSession)
 	m.HandleFunc("DELETE /api/plan/{id}", DeletePlanSession)
 
+	m.HandleFunc("GET /api/events", GetEvents)
+	m.HandleFunc("POST /api/events/preview", PreviewEventPlan)
+	m.HandleFunc("POST /api/events", CreateEvent)
+	m.HandleFunc("DELETE /api/events/{id}", DeleteEvent)
+
 	m.HandleFunc("GET /api/summary/today", GetDailySummary)
 }
 

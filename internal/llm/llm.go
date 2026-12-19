@@ -45,6 +45,11 @@ type Request struct {
 	System string
 	Parts  []Part
 	JSON   bool // ask for a JSON object response
+	// ReasoningEffort is passed to the gateway as reasoning_effort when set
+	// (LiteLLM maps it onto the model, e.g. "none" turns Qwen's thinking off).
+	ReasoningEffort string
+	// Timeout overrides LLM_TIMEOUT for this call (long generations).
+	Timeout time.Duration
 }
 
 // Configured reports whether a gateway URL is set.
@@ -66,9 +71,10 @@ type message struct {
 }
 
 type chatRequest struct {
-	Model          string            `json:"model"`
-	Messages       []message         `json:"messages"`
-	ResponseFormat map[string]string `json:"response_format,omitempty"`
+	Model           string            `json:"model"`
+	Messages        []message         `json:"messages"`
+	ResponseFormat  map[string]string `json:"response_format,omitempty"`
+	ReasoningEffort string            `json:"reasoning_effort,omitempty"`
 }
 
 type chatResponse struct {
@@ -96,6 +102,9 @@ func Complete(ctx context.Context, req Request) (string, error) {
 	if d, err := time.ParseDuration(os.Getenv("LLM_TIMEOUT")); err == nil && d > 0 {
 		timeout = d
 	}
+	if req.Timeout > 0 {
+		timeout = req.Timeout
+	}
 
 	var msgs []message
 	if req.System != "" {
@@ -117,7 +126,7 @@ func Complete(ctx context.Context, req Request) (string, error) {
 	}
 	msgs = append(msgs, message{Role: "user", Content: parts})
 
-	body := chatRequest{Model: model, Messages: msgs}
+	body := chatRequest{Model: model, Messages: msgs, ReasoningEffort: req.ReasoningEffort}
 	if req.JSON {
 		body.ResponseFormat = map[string]string{"type": "json_object"}
 	}
