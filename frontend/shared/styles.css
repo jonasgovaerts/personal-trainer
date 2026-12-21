@@ -3,18 +3,18 @@
 @tailwind utilities;
 
 @layer base {
-  /* iOS system colours, light appearance. Label greys are the opaque
-     equivalents of the translucent system labels on a white row. */
+  /* JG house style (jg-hub design/tokens.json): ink on canvas, one teal accent (--tint).
+     Status and activity-ring colours stay the iOS system colours. Light appearance. */
   :root {
-    --canvas: 242 242 247;
+    --canvas: 241 243 244;
     --card: 255 255 255;
-    --raised: 242 242 247;
-    --label: 0 0 0;
-    --label2: 110 110 115;
-    --label3: 174 174 178;
-    --separator: 198 198 200;
-    --fill: 233 233 235;
-    --tint: 0 122 255;
+    --raised: 241 243 244;
+    --label: 20 23 26;
+    --label2: 83 91 99;
+    --label3: 154 163 171;
+    --separator: 214 219 223;
+    --fill: 228 232 234;
+    --tint: 11 107 111;
     --red: 255 59 48;
     --orange: 255 149 0;
     --yellow: 255 204 0;
@@ -26,20 +26,20 @@
     --move: 250 17 79;
     --exercise: 52 199 89;
     --stand: 0 175 210;
-    --bar: 249 249 249;
+    --bar: 250 251 251;
     color-scheme: light;
   }
   /* Dark appearance: dimmer backgrounds, brighter foregrounds. */
   .dark {
     --canvas: 0 0 0;
-    --card: 28 28 30;
-    --raised: 44 44 46;
-    --label: 255 255 255;
-    --label2: 152 152 159;
-    --label3: 92 92 97;
-    --separator: 56 56 58;
-    --fill: 44 44 46;
-    --tint: 10 132 255;
+    --card: 14 16 18;
+    --raised: 30 34 38;
+    --label: 241 243 244;
+    --label2: 154 163 171;
+    --label3: 92 99 106;
+    --separator: 42 47 52;
+    --fill: 30 34 38;
+    --tint: 63 167 171;
     --red: 255 69 58;
     --orange: 255 159 10;
     --yellow: 255 214 10;
@@ -51,16 +51,16 @@
     --move: 250 17 79;
     --exercise: 166 255 0;
     --stand: 0 255 246;
-    --bar: 22 22 24;
+    --bar: 10 12 14;
     color-scheme: dark;
   }
 
   /* Sheets sit one level up: in dark mode their rows get lighter, as iOS does. */
   .dark .elevated {
-    --canvas: 28 28 30;
-    --card: 44 44 46;
-    --raised: 58 58 60;
-    --fill: 58 58 60;
+    --canvas: 14 16 18;
+    --card: 30 34 38;
+    --raised: 42 47 52;
+    --fill: 42 47 52;
   }
 
   html {
