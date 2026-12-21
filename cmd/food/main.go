@@ -5,7 +5,9 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"github.com/user/personal-trainer/internal/events"
 	"log"
 	"os"
 
@@ -36,6 +38,8 @@ func main() {
 	food.StartNevoImport(db, os.Getenv("NEVO_CSV"))
 	auth.InitSession(urls.Core, urls.Food)
 	auth.InitBearer(auth.LookupUserIn(db))
+	events.Init("food", db)
+	food.StartDaySummary(context.Background(), db)
 
 	s := platform.NewServer("food", urls)
 	food.Routes(s, db)

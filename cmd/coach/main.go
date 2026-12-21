@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/user/personal-trainer/internal/auth"
 	"github.com/user/personal-trainer/internal/coach"
+	"github.com/user/personal-trainer/internal/events"
 	"github.com/user/personal-trainer/internal/platform"
 )
 
@@ -14,6 +15,7 @@ func main() {
 	coach.Seed(db)
 	auth.InitSession(urls.Core, urls.Coach)
 	auth.InitBearer(auth.LookupUserIn(db))
+	events.Init("coach", db)
 
 	s := platform.NewServer("coach", urls)
 	coach.Routes(s, db)

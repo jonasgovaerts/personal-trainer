@@ -531,10 +531,12 @@ func mcpCompleteSession(args map[string]interface{}, user mcpUser) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("session not found")
 	}
+	wasCompleted := s.Completed
 	s.Completed = completed
 	if err := DB.Save(&s).Error; err != nil {
 		return "", fmt.Errorf("failed to update session: %v", err)
 	}
+	noteCompleted(wasCompleted, s)
 	return mcpJSON(s)
 }
 
