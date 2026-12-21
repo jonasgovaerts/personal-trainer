@@ -35,6 +35,7 @@ func main() {
 	food.PrepareDB(db)
 	food.StartNevoImport(db, os.Getenv("NEVO_CSV"))
 	auth.InitSession(urls.Core, urls.Food)
+	auth.InitBearer(auth.LookupUserIn(db))
 
 	s := platform.NewServer("food", urls)
 	food.Routes(s, db)

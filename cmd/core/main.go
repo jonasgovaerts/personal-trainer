@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"github.com/user/personal-trainer/internal/auth"
 	"github.com/user/personal-trainer/internal/core"
 	"github.com/user/personal-trainer/internal/platform"
@@ -16,6 +17,9 @@ func main() {
 	auth.InitSession(urls.Core, urls.Core)
 	core.DB = db
 	auth.InitOIDC(core.ProvisionUser, urls.Hosts())
+	auth.InitBearer(func(_ context.Context, username, name string) (uint, error) {
+		return core.ProvisionUser(username, name)
+	})
 	storage.Init()
 
 	s := platform.NewServer("core", urls)
