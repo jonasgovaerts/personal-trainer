@@ -13,6 +13,7 @@ func main() {
 	db := platform.ConnectDB(coach.Models...)
 	coach.Seed(db)
 	auth.InitSession(urls.Core, urls.Coach)
+	auth.InitBearer(auth.LookupUserIn(db))
 
 	s := platform.NewServer("coach", urls)
 	coach.Routes(s, db)

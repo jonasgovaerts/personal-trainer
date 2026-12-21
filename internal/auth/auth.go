@@ -156,6 +156,21 @@ func RequireAuth(publicPrefixes ...string) func(http.Handler) http.Handler {
 				}
 			}
 
+			if raw, isBearer := bearerToken(r); isBearer {
+				// An app token never falls back to the cookie: a bad token is a 401.
+				if bearer == nil {
+					unauthorized(w, "bearer tokens are not enabled")
+					return
+				}
+				data, ok := bearer.Authenticate(r.Context(), raw)
+				if !ok {
+					unauthorized(w, "invalid or expired token")
+					return
+				}
+				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userContextKey, data)))
+				return
+			}
+
 			data, ok := readSession(r)
 			if !ok {
 				// Static assets (bundles, manifest, home-screen icons) need no login.
