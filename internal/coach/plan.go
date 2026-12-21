@@ -173,6 +173,7 @@ func UpdatePlanSession(w http.ResponseWriter, r *http.Request) {
 	s.Intensity = req.Intensity
 	s.Notes = req.Notes
 	s.RoutineID = req.RoutineID
+	wasCompleted := s.Completed
 	if req.Completed != nil {
 		s.Completed = *req.Completed
 	}
@@ -180,6 +181,7 @@ func UpdatePlanSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusInternalServerError, "Failed to update session")
 		return
 	}
+	noteCompleted(wasCompleted, s)
 	respondJSON(w, http.StatusOK, s)
 }
 
