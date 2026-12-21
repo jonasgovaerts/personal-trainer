@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/user/personal-trainer/internal/auth"
 	"net/http"
 	"strconv"
 	"strings"
@@ -162,15 +163,20 @@ func isDuplicateActivity(a, b HealthActivity) bool {
 // header. The key is deliberately not accepted as a query parameter: URLs end up in
 // proxy and access logs.
 func IngestHealth(w http.ResponseWriter, r *http.Request) {
-	key := r.Header.Get("X-API-Key")
-	if key == "" || !strings.HasPrefix(key, "hae_") {
-		respondError(w, http.StatusUnauthorized, "Missing API key")
-		return
-	}
-
+	// Health Auto Export sends its X-API-Key; the JG Coach app sends its sign-in token (Authorization: Bearer).
 	var user User
-	if err := DB.Where("health_api_key = ?", key).First(&user).Error; err != nil {
-		respondError(w, http.StatusUnauthorized, "Invalid API key")
+	if key := r.Header.Get("X-API-Key"); key != "" {
+		if !strings.HasPrefix(key, "hae_") || DB.Where("health_api_key = ?", key).First(&user).Error != nil {
+			respondError(w, http.StatusUnauthorized, "Invalid API key")
+			return
+		}
+	} else if sess, ok := auth.BearerUser(r); ok {
+		if err := DB.First(&user, sess.UserID).Error; err != nil {
+			respondError(w, http.StatusUnauthorized, "Unknown user")
+			return
+		}
+	} else {
+		respondError(w, http.StatusUnauthorized, "Missing API key")
 		return
 	}
 

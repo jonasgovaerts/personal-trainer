@@ -101,6 +101,17 @@ func (b *Bearer) Authenticate(ctx context.Context, raw string) (SessionData, boo
 	return SessionData{UserID: id, Username: username, Name: c.Name, Email: c.Email, Expiry: tok.Expiry}, true
 }
 
+// BearerUser authenticates an "Authorization: Bearer" app token on a route that RequireAuth leaves public (the
+// Health ingest, which also takes a Health Auto Export key). ok is false without a header, with bearer tokens off,
+// or for a bad token.
+func BearerUser(r *http.Request) (SessionData, bool) {
+	raw, ok := bearerToken(r)
+	if !ok || bearer == nil {
+		return SessionData{}, false
+	}
+	return bearer.Authenticate(r.Context(), raw)
+}
+
 // bearerToken returns the token of an "Authorization: Bearer" header.
 func bearerToken(r *http.Request) (string, bool) {
 	h := r.Header.Get("Authorization")
