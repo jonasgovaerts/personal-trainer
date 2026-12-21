@@ -131,3 +131,35 @@ func TestBearerDisabled(t *testing.T) {
 		t.Fatalf("public path with a bearer header: %d", rec.Code)
 	}
 }
+
+func TestBearerUser(t *testing.T) {
+	s, key := signer(t)
+	keys := &oidc.StaticKeySet{PublicKeys: []crypto.PublicKey{&key.PublicKey}}
+	req := func(h string) *http.Request {
+		r := httptest.NewRequest("POST", "/api/health/ingest", nil)
+		if h != "" {
+			r.Header.Set("Authorization", h)
+		}
+		return r
+	}
+	good := "Bearer " + token(t, s, claims(time.Now(), nil))
+	if _, ok := BearerUser(req(good)); ok {
+		t.Fatal("bearer off must refuse")
+	}
+	bearer = NewBearer(testIssuer, "jg-ios", keys, func(_ context.Context, username, _ string) (uint, error) {
+		if username == "tester" {
+			return 7, nil
+		}
+		return 0, errors.New("unknown user")
+	})
+	defer func() { bearer = nil }()
+	if u, ok := BearerUser(req(good)); !ok || u.UserID != 7 {
+		t.Fatalf("valid token: %+v %v", u, ok)
+	}
+	if _, ok := BearerUser(req("")); ok {
+		t.Fatal("no header")
+	}
+	if _, ok := BearerUser(req("Bearer not-a-jwt")); ok {
+		t.Fatal("garbage token")
+	}
+}
