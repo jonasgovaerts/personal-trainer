@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addWeeks, startOfWeek } from 'date-fns'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity as RunIcon, Bike, Dumbbell, Footprints, Waves, Watch } from 'lucide-react'
+import { Activity as RunIcon, Bike, Dumbbell, Footprints, Trophy, Waves, Watch } from 'lucide-react'
 import { chartChrome, useChartColors } from '@shared/chart'
 import { fmtDate, fmtDuration, fmtNum } from '@shared/format'
 import { Button, Card, Group, IconTile, Row, Stat } from '@shared/ui'
@@ -15,8 +15,8 @@ import type { Activity } from '../lib/types'
 const WEEKS = 12
 const PAGE = 40
 
-const KIND_TONE = { running: 'green', cycling: 'indigo', swimming: 'teal', walking: 'yellow', strength: 'orange', other: 'purple' } as const
-const KIND_ICON = { running: RunIcon, cycling: Bike, swimming: Waves, walking: Footprints, strength: Dumbbell, other: Watch } as const
+const KIND_TONE = { running: 'green', cycling: 'indigo', swimming: 'teal', walking: 'yellow', strength: 'orange', hockey: 'purple', other: 'gray' } as const
+const KIND_ICON = { running: RunIcon, cycling: Bike, swimming: Waves, walking: Footprints, strength: Dumbbell, hockey: Trophy, other: Watch } as const
 
 /** Running and cycling km per week for the last WEEKS weeks, oldest first. */
 function weeklyKM(acts: Activity[]) {

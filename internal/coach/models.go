@@ -102,7 +102,7 @@ type PlannedSession struct {
 	ID            uint      `json:"id" gorm:"primarykey"`
 	UserID        uint      `json:"user_id" gorm:"index"`
 	Date          time.Time `json:"date" gorm:"type:date;index"`
-	Sport         string    `json:"sport" gorm:"size:20"` // running, cycling, strength, mobility, rest
+	Sport         string    `json:"sport" gorm:"size:20"` // running, cycling, strength, mobility, hockey, choice, rest
 	Title         string    `json:"title" gorm:"size:100"`
 	DurationMin   int       `json:"duration_min"`
 	DistanceKM    float64   `json:"distance_km"`
@@ -122,7 +122,7 @@ type TrainingEvent struct {
 	UserID     uint      `json:"user_id" gorm:"index"`
 	Name       string    `json:"name" gorm:"size:100"`
 	Date       time.Time `json:"date" gorm:"type:date;index"`
-	Sport      string    `json:"sport" gorm:"size:20"` // running or cycling
+	Sport      string    `json:"sport" gorm:"size:20"` // running, cycling, multisport or hockey (a season)
 	DistanceKM float64   `json:"distance_km"`
 	Goal       string    `json:"goal" gorm:"size:200"`
 	CreatedAt  time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`

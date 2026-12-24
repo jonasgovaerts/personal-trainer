@@ -24,7 +24,7 @@ import (
 const (
 	maxPlanWeeks      = 20  // longer lead times plan only the last 20 weeks
 	maxEventDaysAhead = 365 // events further out are refused
-	maxPlanSessions   = 200 // per saved plan
+	maxPlanSessions   = 400 // per saved plan (a season of 7 sessions a week for a year)
 	planGenTimeout    = 6 * time.Minute
 )
 
@@ -41,6 +41,9 @@ func llmSports(eventSport string) []string {
 	}
 	return []string{"running", "cycling", "strength", "mobility"}
 }
+
+// isSavedSport: what a saved plan may be for. A hockey season is a weekly schedule made in the app, not by the AI.
+func isSavedSport(s string) bool { return s == "hockey" || isEventSport(s) }
 
 func isEventSport(s string) bool {
 	for _, e := range eventSports {
@@ -448,8 +451,8 @@ func saveEventPlan(userID uint, in eventInput, sessions []planRequest) (Training
 		return TrainingEvent{}, 0, errBadInput{errors.New("Event date is required (YYYY-MM-DD)")}
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == "" || len(in.Name) > 100 || !isEventSport(in.Sport) || len(in.Goal) > 200 {
-		return TrainingEvent{}, 0, errBadInput{errors.New("Event needs a name (max 100), sport running, cycling or multisport, goal max 200")}
+	if in.Name == "" || len(in.Name) > 100 || !isSavedSport(in.Sport) || len(in.Goal) > 200 {
+		return TrainingEvent{}, 0, errBadInput{errors.New("Event needs a name (max 100), sport running, cycling, multisport or hockey, goal max 200")}
 	}
 	if len(sessions) == 0 || len(sessions) > maxPlanSessions {
 		return TrainingEvent{}, 0, errBadInput{fmt.Errorf("A plan needs 1 to %d sessions", maxPlanSessions)}
@@ -471,7 +474,7 @@ func saveEventPlan(userID uint, in eventInput, sessions []planRequest) (Training
 		for _, s := range sessions {
 			d, _ := time.Parse("2006-01-02", s.Date)
 			rows = append(rows, PlannedSession{UserID: userID, Date: d, Sport: s.Sport, Title: s.Title,
-				DurationMin: s.DurationMin, DistanceKM: s.DistanceKM, Intensity: s.Intensity, Notes: s.Notes, EventID: &event.ID})
+				DurationMin: s.DurationMin, DistanceKM: s.DistanceKM, Intensity: s.Intensity, Notes: s.Notes, RoutineID: s.RoutineID, EventID: &event.ID})
 		}
 		return tx.Create(&rows).Error
 	})

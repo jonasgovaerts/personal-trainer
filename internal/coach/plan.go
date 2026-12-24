@@ -13,7 +13,8 @@ import (
 // Allowed plan values.
 // multisport = a combined run + bike session (duathlon race, brick), mainly the
 // race day of a multisport event.
-var planSports = map[string]bool{"running": true, "cycling": true, "multisport": true, "strength": true, "mobility": true, "rest": true}
+var planSports = map[string]bool{"running": true, "cycling": true, "multisport": true, "strength": true, "mobility": true, "rest": true,
+	"hockey": true, "choice": true} // choice: decided later (a game or a run in the weekend)
 var planIntensities = map[string]bool{"easy": true, "moderate": true, "hard": true, "race": true}
 
 // planRequest is the create/update payload for a planned session. Date stays a
@@ -37,7 +38,7 @@ func validatePlanRequest(req planRequest) string {
 		return "Date is required (YYYY-MM-DD)"
 	}
 	if !planSports[req.Sport] {
-		return "Sport must be one of: running, cycling, strength, mobility, rest"
+		return "Sport must be one of: running, cycling, strength, mobility, hockey, choice, rest"
 	}
 	if req.Intensity != "" && !planIntensities[req.Intensity] {
 		return "Intensity must be one of: easy, moderate, hard, race"
