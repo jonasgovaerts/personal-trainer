@@ -54,13 +54,13 @@ var mcpTools = []struct {
 	},
 	{
 		name:        "add_planned_session",
-		description: "Add a planned training session (running, cycling, strength, mobility or rest) for a date.",
+		description: "Add a planned training session (running, cycling, strength, mobility, hockey, choice or rest) for a date. choice means it is decided later, e.g. a game or a run.",
 		inputSchema: map[string]interface{}{
 			"type":     "object",
 			"required": []string{"date", "sport"},
 			"properties": map[string]interface{}{
 				"date":         map[string]interface{}{"type": "string", "description": "YYYY-MM-DD"},
-				"sport":        map[string]interface{}{"type": "string", "enum": []string{"running", "cycling", "multisport", "strength", "mobility", "rest"}},
+				"sport":        map[string]interface{}{"type": "string", "enum": []string{"running", "cycling", "multisport", "strength", "mobility", "hockey", "choice", "rest"}},
 				"title":        map[string]interface{}{"type": "string"},
 				"duration_min": map[string]interface{}{"type": "number"},
 				"distance_km":  map[string]interface{}{"type": "number"},

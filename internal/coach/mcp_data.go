@@ -60,6 +60,7 @@ var metValues = map[string]map[string]float64{
 	"running":    {"easy": 7, "moderate": 9.8, "hard": 11.5, "race": 12.5},
 	"cycling":    {"easy": 5.5, "moderate": 7.5, "hard": 10, "race": 12},
 	"multisport": {"easy": 6.5, "moderate": 8.5, "hard": 10.5, "race": 12},
+	"hockey":     {"easy": 6, "moderate": 8, "hard": 9, "race": 10},
 	"strength":   {"easy": 5, "moderate": 5, "hard": 5, "race": 5},
 	"mobility":   {"easy": 2.5, "moderate": 2.5, "hard": 2.5, "race": 2.5},
 	"rest":       {"easy": 0, "moderate": 0, "hard": 0, "race": 0},

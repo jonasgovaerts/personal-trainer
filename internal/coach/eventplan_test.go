@@ -281,3 +281,20 @@ func TestMultisportEvent(t *testing.T) {
 		t.Error("swimming should be refused")
 	}
 }
+
+func TestHockeySeasonSport(t *testing.T) {
+	if !isSavedSport("hockey") || !isSavedSport("running") || isSavedSport("choice") || isSavedSport("") {
+		t.Fatal("saved plans: running, cycling, multisport and hockey")
+	}
+	// The AI does not make hockey plans.
+	in := eventInput{Name: "Seizoen", Date: "2027-04-30", Sport: "hockey"}
+	if _, err := validateEventInput(&in, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)); err == nil {
+		t.Fatal("AI plan for hockey accepted")
+	}
+	if k := estimateKcal("hockey", "hard", 60, 75); k != 675 {
+		t.Fatalf("kcal %d", k)
+	}
+	if estimateKcal("choice", "", 60, 75) != 0 {
+		t.Fatal("an undecided session has no kcal")
+	}
+}

@@ -27,6 +27,8 @@ func activityKind(name string) string {
 		return "swimming"
 	case strings.Contains(n, "walk") || strings.Contains(n, "hik"):
 		return "walking"
+	case strings.Contains(n, "skat") || strings.Contains(n, "hockey"): // Apple calls ice hockey practice "Skating Sports"
+		return "hockey"
 	case strings.Contains(n, "strength") || strings.Contains(n, "functional") || strings.Contains(n, "core training"):
 		return "strength"
 	}

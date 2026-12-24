@@ -10,7 +10,7 @@ func TestActivityKind(t *testing.T) {
 	for name, want := range map[string]string{
 		"Outdoor Run": "running", "Indoor Run": "running", "Outdoor Cycling": "cycling", "Indoor Cycling": "cycling",
 		"Pool Swim": "swimming", "Outdoor Walk": "walking", "Hiking": "walking", "Traditional Strength Training": "strength",
-		"Skating Sports": "other", "High Intensity Interval Training": "other",
+		"Skating Sports": "hockey", "High Intensity Interval Training": "other",
 	} {
 		if got := activityKind(name); got != want {
 			t.Errorf("activityKind(%q) = %q, want %q", name, got, want)
