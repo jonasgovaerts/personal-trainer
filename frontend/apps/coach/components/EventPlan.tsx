@@ -4,13 +4,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addDays } from 'date-fns'
-import { Activity, Bike, Flag, Medal, Sparkles, Trash2 } from 'lucide-react'
+import { Activity, Bike, Flag, Medal, Sparkles, Trash2, Trophy } from 'lucide-react'
 import { api } from '@shared/api'
 import { cn } from '@shared/cn'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { Button, FieldRow, Group, IconButton, IconTile, Row, Segmented, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { fmtPace, invalidate, paths, useErrorText, useEvents, useTrainingSummary } from '../lib/data'
+import { SeasonSheet } from './SeasonPlan'
 import type { EventInput, EventSport, PlanPreview, PlanSessionDraft, TrainingEvent, TrainingSummary } from '../lib/types'
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
@@ -31,6 +32,7 @@ export function EventsSection() {
   const errorText = useErrorText()
   const events = useEvents()
   const [open, setOpen] = useState(false)
+  const [season, setSeason] = useState(false)
 
   const remove = (e: TrainingEvent) =>
     confirm(
@@ -60,8 +62,8 @@ export function EventsSection() {
           <Row
             key={e.id}
             icon={
-              <IconTile tone={e.sport === 'cycling' ? 'indigo' : e.sport === 'multisport' ? 'purple' : 'green'} size={36}>
-                <Flag />
+              <IconTile tone={e.sport === 'cycling' ? 'indigo' : e.sport === 'multisport' || e.sport === 'hockey' ? 'purple' : 'green'} size={36}>
+                {e.sport === 'hockey' ? <Trophy /> : <Flag />}
               </IconTile>
             }
             title={e.name}
@@ -89,8 +91,28 @@ export function EventsSection() {
           title={t('event.new')}
           onClick={() => setOpen(true)}
         />
+        <Row
+          icon={
+            <IconTile tone="purple" size={36}>
+              <Trophy />
+            </IconTile>
+          }
+          title={t('season.new')}
+          onClick={() => setSeason(true)}
+        />
       </Group>
       {events.loading && !events.data && <Spinner />}
+      <SeasonSheet
+        key={season ? 'season-open' : 'season-closed'}
+        open={season}
+        current={upcoming.filter((e) => e.sport === 'hockey')}
+        onClose={() => setSeason(false)}
+        onSaved={() => {
+          setSeason(false)
+          refreshAll()
+          events.reload()
+        }}
+      />
       <EventPlanSheet
         key={open ? 'open' : 'closed'}
         open={open}

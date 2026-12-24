@@ -9,7 +9,8 @@ import { cn } from '@shared/cn'
 import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { Badge, Button, FieldRow, Group, IconTile, IconButton, Row, Segmented, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
-import { invalidate, paths, useErrorText, usePlan, useRoutines, type Loaded } from '../lib/data'
+import { invalidate, paths, useErrorText, usePlan, useRoutines, useTrainingSummary, type Loaded } from '../lib/data'
+import { canChooseAgain, chosen, type Choice } from '../lib/season'
 import { parseReps } from '../lib/session'
 import { useStartSession } from '../lib/start'
 import type { Exercise, PlanIntensity, PlanSport, PlannedSession, Routine } from '../lib/types'
@@ -84,6 +85,7 @@ function DayRow({
   onEdit,
   onAdd,
   onToggle,
+  onChoose,
 }: {
   day: string
   sessions: PlannedSession[]
@@ -91,6 +93,7 @@ function DayRow({
   onEdit: (s: PlannedSession) => void
   onAdd: (date: string) => void
   onToggle: (s: PlannedSession, completed: boolean) => void
+  onChoose: (s: PlannedSession, c: Choice) => void
 }) {
   const { t } = useTranslation()
   const routineName = (id: number) => routines.data?.find((r) => r.id === id)?.name
@@ -119,7 +122,21 @@ function DayRow({
           title={s.title || t(`planWeek.sport.${s.sport}`)}
           subtitle={line(s)}
           accessory={
+            s.sport === 'choice' ? (
+              <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                {(['game', 'run', 'rest'] as const).map((c) => (
+                  <Button key={c} size="sm" variant={c === 'game' ? 'filled' : 'gray'} onClick={() => onChoose(s, c)}>
+                    {t(`season.choose.${c}`)}
+                  </Button>
+                ))}
+              </span>
+            ) : (
             <span className="flex shrink-0 items-center gap-2">
+              {canChooseAgain(s) && (
+                <IconButton label={t('season.chooseAgain')} tone="secondary" onClick={() => onChoose(s, 'undecided')}>
+                  <Shuffle />
+                </IconButton>
+              )}
               <Badge tone={s.completed ? 'green' : 'gray'}>{s.completed ? t('planWeek.done') : t('planWeek.planned')}</Badge>
               <IconButton label={t(`planWeek.${s.completed ? 'markPlanned' : 'markDone'}`)} tone="secondary" onClick={() => onToggle(s, !s.completed)}>
                 <Check />
@@ -128,6 +145,7 @@ function DayRow({
                 <Pencil />
               </IconButton>
             </span>
+            )
           }
         />
       ))}
@@ -414,6 +432,16 @@ export function WeekView() {
 
   const routines = useRoutines()
 
+  const zones = useTrainingSummary().data?.pace_zones
+  const choose = (s: PlannedSession, c: Choice) =>
+    api.coach
+      .put(paths.planSession(s.id), { ...chosen(s, c, zones), completed: false })
+      .then(() => {
+        toast(t('planWeek.saved'), 'success')
+        refreshPlan()
+      })
+      .catch((err) => toast(errorText(err), 'error'))
+
   const toggle = (s: PlannedSession, completed: boolean) =>
     api.coach
       .put(paths.planSession(s.id), {
@@ -467,6 +495,7 @@ export function WeekView() {
               day={day}
               sessions={byDay.get(day) ?? []}
               routines={routines}
+              onChoose={choose}
               onEdit={(s) => setEditing(s)}
               onAdd={(d) => setAdding(d)}
               onToggle={toggle}
