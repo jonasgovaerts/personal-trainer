@@ -29,6 +29,8 @@ type planRequest struct {
 	Notes       string  `json:"notes"`
 	RoutineID   *uint   `json:"routine_id,omitempty"`
 	Completed   *bool   `json:"completed,omitempty"`
+	// Run is the run step by step (running sessions only).
+	Run *runSpec `json:"run,omitempty"`
 }
 
 // validatePlanRequest checks a planned session's fields. It returns an
@@ -51,6 +53,14 @@ func validatePlanRequest(req planRequest) string {
 	}
 	if len(req.Title) > 100 {
 		return "Title must be at most 100 characters"
+	}
+	if req.Run != nil {
+		if req.Sport != "running" {
+			return "Only a running session has a run"
+		}
+		if err := req.Run.check(); err != nil {
+			return err.Error()
+		}
 	}
 	return ""
 }
@@ -125,6 +135,7 @@ func CreatePlanSession(w http.ResponseWriter, r *http.Request) {
 		Intensity:   req.Intensity,
 		Notes:       req.Notes,
 		RoutineID:   req.RoutineID,
+		Run:         req.Run,
 		Completed:   completed,
 	}
 	if err := DB.Create(&s).Error; err != nil {
@@ -166,6 +177,7 @@ func UpdatePlanSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	date, _ := time.Parse("2006-01-02", req.Date)
+	s.Run = runAfter(s, req)
 	s.Date = date
 	s.Sport = req.Sport
 	s.Title = req.Title

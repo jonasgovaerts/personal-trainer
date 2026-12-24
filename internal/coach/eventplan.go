@@ -225,6 +225,12 @@ Rules:
 - Mix intensities: mostly easy, one or two quality sessions (intervals, tempo, hills) per week, one long session.
 - The other sport and strength/mobility are allowed as support sessions (e.g. one easy ride for a runner, one strength session).
 - Give every running or cycling session a duration in minutes, and a distance in km when it makes sense.
+- Give every running session a "run" object with its exact steps; the athlete's watch follows it:
+  easy or long run: {"kind":"easy|long","kilometers":8}
+  one tempo block: {"kind":"tempo","tempo_minutes":20,"warmup_minutes":10,"cooldown_minutes":10}
+  repeats by distance: {"kind":"intervals","reps":6,"rep_meters":800,"recovery_seconds":120,"rep_pace":"interval","warmup_minutes":15,"cooldown_minutes":10}
+  repeats by time: {"kind":"intervals","reps":3,"rep_seconds":480,"recovery_seconds":120,"rep_pace":"tempo","warmup_minutes":15,"cooldown_minutes":10}
+  Title and notes must describe the same steps. Do not put paces in "run": they come from the pace zones.
 `)
 	if in.Sport == "multisport" {
 		b.WriteString("- This is a multisport event: train running AND cycling every week, in proportion to the legs of the event (see goal). " +
@@ -236,7 +242,7 @@ Rules:
 	b.WriteString(`
 JSON format:
 {"weeks":[{"week":1,"focus":"short description of the week","sessions":[
-  {"day":"tue","sport":"` + strings.Join(llmSports(in.Sport), "|") + `","title":"...","duration_min":45,"distance_km":8,"intensity":"easy|moderate|hard","notes":"..."}
+  {"day":"tue","sport":"` + strings.Join(llmSports(in.Sport), "|") + `","title":"...","duration_min":45,"distance_km":8,"intensity":"easy|moderate|hard","notes":"...","run":{"kind":"easy","kilometers":8}}
 ]}]}
 Return all weeks from 1 to ` + strconv.Itoa(w.Weeks) + `.`)
 	return system, b.String()
@@ -248,13 +254,14 @@ type llmPlan struct {
 		Week     int    `json:"week"`
 		Focus    string `json:"focus"`
 		Sessions []struct {
-			Day         string  `json:"day"`
-			Sport       string  `json:"sport"`
-			Title       string  `json:"title"`
-			DurationMin float64 `json:"duration_min"`
-			DistanceKM  float64 `json:"distance_km"`
-			Intensity   string  `json:"intensity"`
-			Notes       string  `json:"notes"`
+			Day         string   `json:"day"`
+			Sport       string   `json:"sport"`
+			Title       string   `json:"title"`
+			DurationMin float64  `json:"duration_min"`
+			DistanceKM  float64  `json:"distance_km"`
+			Intensity   string   `json:"intensity"`
+			Notes       string   `json:"notes"`
+			Run         *runSpec `json:"run"`
 		} `json:"sessions"`
 	} `json:"weeks"`
 }
@@ -348,6 +355,9 @@ func expandPlan(text string, in eventInput, w planWindow) (planPreview, error) {
 			if !planIntensities[req.Intensity] {
 				req.Intensity = ""
 			}
+			if sport == "running" {
+				req.Run = s.Run.tidy(req.DistanceKM)
+			}
 			if validatePlanRequest(req) != "" {
 				skipped++
 				continue
@@ -427,7 +437,9 @@ func generateEventPlan(ctx context.Context, userID uint, in eventInput) (planPre
 	if err != nil {
 		return planPreview{}, fmt.Errorf("AI request failed: %w", err)
 	}
-	return expandPlan(text, in, w)
+	out, err := expandPlan(text, in, w)
+	sizeRuns(&out, ts.PaceZones)
+	return out, err
 }
 
 // planReasoning is the reasoning effort for plan generation. Default "none":
@@ -474,7 +486,7 @@ func saveEventPlan(userID uint, in eventInput, sessions []planRequest) (Training
 		for _, s := range sessions {
 			d, _ := time.Parse("2006-01-02", s.Date)
 			rows = append(rows, PlannedSession{UserID: userID, Date: d, Sport: s.Sport, Title: s.Title,
-				DurationMin: s.DurationMin, DistanceKM: s.DistanceKM, Intensity: s.Intensity, Notes: s.Notes, RoutineID: s.RoutineID, EventID: &event.ID})
+				DurationMin: s.DurationMin, DistanceKM: s.DistanceKM, Intensity: s.Intensity, Notes: s.Notes, RoutineID: s.RoutineID, Run: s.Run, EventID: &event.ID})
 		}
 		return tx.Create(&rows).Error
 	})

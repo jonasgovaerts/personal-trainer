@@ -109,6 +109,7 @@ type PlannedSession struct {
 	Intensity     string    `json:"intensity" gorm:"size:20"` // easy, moderate, hard, race
 	Notes         string    `json:"notes" gorm:"type:text"`
 	RoutineID     *uint     `json:"routine_id,omitempty"`
+	Run           *runSpec  `json:"run,omitempty" gorm:"serializer:json;type:text"` // the steps of a run, when known
 	Completed     bool      `json:"completed"`
 	CreatedAt     time.Time `json:"created_at" gorm:"default:CURRENT_TIMESTAMP"`
 	EventID       *uint     `json:"event_id,omitempty" gorm:"index"` // set for sessions of a generated event plan

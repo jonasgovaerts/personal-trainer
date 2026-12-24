@@ -11,6 +11,7 @@ import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { Button, FieldRow, Group, IconButton, IconTile, Row, Segmented, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { fmtPace, invalidate, paths, useErrorText, useEvents, useTrainingSummary } from '../lib/data'
+import { runSteps } from '../lib/run'
 import { SeasonSheet } from './SeasonPlan'
 import type { EventInput, EventSport, PlanPreview, PlanSessionDraft, TrainingEvent, TrainingSummary } from '../lib/types'
 
@@ -347,6 +348,7 @@ function PreviewWeeks({ preview }: { preview: PlanPreview }) {
               subtitle={
                 <>
                   <span className="num">{line(s)}</span>
+                  {runSteps(s.run, t) && <span className="num mt-0.5 block text-footnote font-medium">{runSteps(s.run, t)}</span>}
                   {s.notes && <span className="mt-0.5 block text-footnote">{s.notes}</span>}
                 </>
               }

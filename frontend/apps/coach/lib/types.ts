@@ -81,6 +81,7 @@ export interface PlannedSession {
   notes: string
   routine_id: number | null
   completed: boolean
+  run?: RunSpec
 }
 
 /** A session in a generated (not yet saved) event plan. */
@@ -92,6 +93,21 @@ export interface PlanSessionDraft {
   distance_km: number
   intensity: PlanIntensity
   notes: string
+  run?: RunSpec
+}
+
+/** A run step by step (internal/coach/runspec.go); the iPhone app sends it to the watch. */
+export interface RunSpec {
+  kind: 'easy' | 'long' | 'tempo' | 'intervals'
+  kilometers: number
+  tempo_minutes: number
+  reps: number
+  rep_meters: number
+  rep_seconds?: number
+  rep_pace?: 'interval' | 'tempo'
+  recovery_seconds: number
+  warmup_minutes: number
+  cooldown_minutes: number
 }
 
 /** multisport = a run + bike event such as a duathlon. */
