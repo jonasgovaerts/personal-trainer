@@ -10,6 +10,7 @@ import { fmtDate, fmtNum, localDate, parseDate } from '@shared/format'
 import { Badge, Button, FieldRow, Group, IconTile, IconButton, Row, Segmented, Sheet, Spinner } from '@shared/ui'
 import { useUI } from '@shared/ui/feedback'
 import { invalidate, paths, useErrorText, usePlan, useRoutines, useTrainingSummary, type Loaded } from '../lib/data'
+import { runSteps } from '../lib/run'
 import { canChooseAgain, chosen, type Choice } from '../lib/season'
 import { parseReps } from '../lib/session'
 import { useStartSession } from '../lib/start'
@@ -102,6 +103,7 @@ function DayRow({
     if (s.duration_min > 0) parts.push(t('planWeek.min', { min: fmtNum(s.duration_min) }))
     if (s.distance_km > 0) parts.push(t('planWeek.km', { km: fmtNum(s.distance_km, 1) }))
     if (s.intensity) parts.push(t(`planWeek.intensity.${s.intensity}`))
+    if (runSteps(s.run, t)) parts.push(runSteps(s.run, t))
     if (s.routine_id) parts.push(t('planWeek.routine', { name: routineName(s.routine_id) ?? '–' }))
     return parts.join(', ')
   }

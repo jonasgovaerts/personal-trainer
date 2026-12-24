@@ -218,7 +218,7 @@ func TestBuildPlanPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, user := buildPlanPrompt(in, w, "primary sport both, 80 kg", "")
-	for _, want := range []string{"Gran Fondo", "150.0 km", "2027-03-07", "wed, sat, sun", "in English", "uitrijden", "80 kg", `"weeks"`} {
+	for _, want := range []string{"Gran Fondo", "150.0 km", "2027-03-07", "wed, sat, sun", "in English", "uitrijden", "80 kg", `"weeks"`, `"rep_seconds":480`} {
 		if !strings.Contains(user, want) {
 			t.Errorf("prompt misses %q", want)
 		}
