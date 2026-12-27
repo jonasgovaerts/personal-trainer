@@ -30,6 +30,9 @@ func TestRunSpecTidy(t *testing.T) {
 			t.Errorf("%+v became %+v", bad, got)
 		}
 	}
+	if in := (&runSpec{Kind: "easy", Kilometers: 5, Indoor: true}).tidy(0); in == nil || !in.Indoor {
+		t.Fatalf("treadmill: %+v", in)
+	}
 	// The app needs every field that does not apply too.
 	b, _ := json.Marshal(easy)
 	for _, k := range []string{"kind", "kilometers", "tempo_minutes", "reps", "rep_meters", "recovery_seconds", "warmup_minutes", "cooldown_minutes"} {
