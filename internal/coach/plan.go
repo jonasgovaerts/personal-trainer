@@ -31,6 +31,8 @@ type planRequest struct {
 	Completed   *bool   `json:"completed,omitempty"`
 	// Run is the run step by step (running sessions only).
 	Run *runSpec `json:"run,omitempty"`
+	// Ride is the ride step by step (cycling sessions only).
+	Ride *rideSpec `json:"ride,omitempty"`
 }
 
 // validatePlanRequest checks a planned session's fields. It returns an
@@ -59,6 +61,14 @@ func validatePlanRequest(req planRequest) string {
 			return "Only a running session has a run"
 		}
 		if err := req.Run.check(); err != nil {
+			return err.Error()
+		}
+	}
+	if req.Ride != nil {
+		if req.Sport != "cycling" {
+			return "Only a cycling session has a ride"
+		}
+		if err := req.Ride.check(); err != nil {
 			return err.Error()
 		}
 	}
@@ -109,6 +119,9 @@ func GetPlan(w http.ResponseWriter, r *http.Request) {
 	var sessions []PlannedSession
 	DB.Where("user_id = ? AND DATE(date) BETWEEN ? AND ?", GetCurrentUser(r).ID, from.Format("2006-01-02"), to.Format("2006-01-02")).
 		Order("date asc, id asc").Find(&sessions)
+	for i := range sessions {
+		sessions[i].Ride = rideFor(sessions[i]) // what goes to Garmin, also without steps of its own
+	}
 	respondJSON(w, http.StatusOK, sessions)
 }
 
@@ -136,6 +149,7 @@ func CreatePlanSession(w http.ResponseWriter, r *http.Request) {
 		Notes:       req.Notes,
 		RoutineID:   req.RoutineID,
 		Run:         req.Run,
+		Ride:        req.Ride,
 		Completed:   completed,
 	}
 	if err := DB.Create(&s).Error; err != nil {
@@ -177,7 +191,7 @@ func UpdatePlanSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	date, _ := time.Parse("2006-01-02", req.Date)
-	s.Run = runAfter(s, req)
+	s.Run, s.Ride = runAfter(s, req), rideAfter(s, req)
 	s.Date = date
 	s.Sport = req.Sport
 	s.Title = req.Title
