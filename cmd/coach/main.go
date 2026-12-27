@@ -16,6 +16,7 @@ func main() {
 	auth.InitSession(urls.Core, urls.Coach)
 	auth.InitBearer(auth.LookupUserIn(db))
 	events.Init("coach", db)
+	coach.StartGarmin(db)
 
 	s := platform.NewServer("coach", urls)
 	coach.Routes(s, db)
