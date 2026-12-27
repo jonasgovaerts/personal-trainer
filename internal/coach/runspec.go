@@ -21,6 +21,7 @@ type runSpec struct {
 	RecoverySeconds int    `json:"recovery_seconds"`
 	WarmupMinutes   int    `json:"warmup_minutes"`
 	CooldownMinutes int    `json:"cooldown_minutes"`
+	Indoor          bool   `json:"indoor,omitempty"` // on a treadmill
 }
 
 var errRunSpec = errors.New("Run must be easy, long, tempo or intervals with sensible sizes")

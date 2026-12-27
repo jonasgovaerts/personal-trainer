@@ -105,6 +105,8 @@ export interface RunSpec {
   rep_meters: number
   rep_seconds?: number
   rep_pace?: 'interval' | 'tempo'
+  /** On a treadmill. */
+  indoor?: boolean
   recovery_seconds: number
   warmup_minutes: number
   cooldown_minutes: number
